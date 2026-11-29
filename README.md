@@ -13,7 +13,7 @@ Speculor is a modular data-processing engine. Every block in a pipeline is a **p
 
 - **Video frames** travel through reference-counted shared pools — no allocations on the hot path, zero-copy when the consumer doesn't mutate.
 - **Tables** (detections, tracks, I/Q batches, sensor records) carry a typed schema so the engine validates port compatibility before the pipeline starts and routes whole batches without per-element overhead.
-- **Signals** (audio, SDR samples, high-rate sensor streams) bypass queues entirely — the engine direct-calls the consumer's `on_signal()` on the producer's thread for sample-accurate, zero-copy transport, with a lock-free SPSC ring buffer available when async hand-off is needed.
+- **Signals** (audio, SDR samples, high-rate sensor streams) have no edge queue and do not drive the consumer: the engine keeps a copy of each block for every input that consumes it, and the consumer takes the blocks when it runs, so nothing of the consumer runs on the producer's thread. A lock-free SPSC ring buffer is there for a plugin that hands samples to a thread of its own.
 - **GPU frames** stay GPU-resident across chains of GPU-capable plugins. The engine fuses every GPU node on the same Vulkan profile into a single `vkQueueSubmit2` per frame and inserts the barriers between plugins itself — N driver round-trips collapse to 1.
 - **Control & parameter feedback** flows back through a dedicated connection class, so a downstream node can drive an upstream node's parameters live (e.g. a tracker steering a PTZ camera, or a classifier retuning a radio).
 
