@@ -331,8 +331,8 @@ License text: see Appendix A (Apache-2.0).
 - License: Mixed (BSD 3-Clause, Apache License 2.0, NVIDIA portions under
   permissive terms). The combined license is BSD 3-Clause AND Apache-2.0.
 
-The upstream `LICENSE.txt` reproduces all required notices and is preserved
-in the SPIR-V compilation tooling shipped with Speculor.
+glslang compiles Speculor's shaders to SPIR-V when Speculor is built. None of
+glslang's code ships with Speculor.
 
 ## oneTBB
 
