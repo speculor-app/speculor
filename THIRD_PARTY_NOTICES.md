@@ -37,12 +37,17 @@ dynamically links Qt 6 in a manner consistent with the LGPL.
 | zlib | recent | zlib License | Zlib |
 | Protocol Buffers (protobuf) | 3.x | BSD 3-Clause License | BSD-3-Clause |
 | SAPIENT Protobuf Files (BSI Flex 335 v2.0, UK Dstl) | git, © Crown 2023 | Apache License 2.0 | Apache-2.0 |
+| Python (CPython) | 3.14 | Python Software Foundation License Version 2 | PSF-2.0 |
+| libffi (with CPython, Windows) | 3.x | MIT License | MIT |
+| OpenSSL (with CPython, Windows) | 3.x | Apache License 2.0 | Apache-2.0 |
+| NumPy (Windows) | 2.x | BSD 3-Clause License | BSD-3-Clause |
+| OpenBLAS (with NumPy, Windows) | 0.3.x | BSD 3-Clause License | BSD-3-Clause |
 
 Full license texts for the longer licenses (LGPL-3.0 with the GPL-3.0 it
 builds on, LGPL-2.1, Apache-2.0, SIL Open Font License 1.1) appear in
 **Appendix A** at the end of this document, with a link to the Mozilla Public
-License 2.0. Short license texts (BSD, MIT, ISC, zlib, curl) are reproduced
-inline below.
+License 2.0. Short license texts (BSD, MIT, ISC, zlib, curl, PSF) are
+reproduced inline below.
 
 ---
 
@@ -440,6 +445,160 @@ freely, subject to the following restrictions:
 
 Jean-loup Gailly        Mark Adler
 jloup@gzip.org          madler@alumni.caltech.edu
+```
+
+## Python (CPython)
+
+- Project: <https://www.python.org/>
+- License: Python Software Foundation License Version 2.
+
+The `python_script` plugin embeds the CPython runtime. On Linux the archive
+carries `libpython3.14`. On Windows the scripting bundle carries the runtime
+with its standard library: `python314.dll` in `plugins/scripting/vendor/`, the
+rest in `plugins/scripting/python_embed/`. That folder also holds CPython's own
+`LICENSE.txt`, which covers the libraries CPython's Windows build includes. Two
+of them are separate files, libffi and OpenSSL's libcrypto, listed below.
+
+```
+Copyright (c) 2001 Python Software Foundation; All Rights Reserved
+
+PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2
+--------------------------------------------
+
+1. This LICENSE AGREEMENT is between the Python Software Foundation
+("PSF"), and the Individual or Organization ("Licensee") accessing and
+otherwise using this software ("Python") in source or binary form and
+its associated documentation.
+
+2. Subject to the terms and conditions of this License Agreement, PSF hereby
+grants Licensee a nonexclusive, royalty-free, world-wide license to reproduce,
+analyze, test, perform and/or display publicly, prepare derivative works,
+distribute, and otherwise use Python alone or in any derivative version,
+provided, however, that PSF's License Agreement and PSF's notice of copyright,
+i.e., "Copyright (c) 2001 Python Software Foundation; All Rights Reserved"
+are retained in Python alone or in any derivative version prepared by Licensee.
+
+3. In the event Licensee prepares a derivative work that is based on
+or incorporates Python or any part thereof, and wants to make
+the derivative work available to others as provided herein, then
+Licensee hereby agrees to include in any such work a brief summary of
+the changes made to Python.
+
+4. PSF is making Python available to Licensee on an "AS IS"
+basis.  PSF MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PSF MAKES NO AND
+DISCLAIMS ANY REPRESENTATION OR WARRANTY OF MERCHANTABILITY OR FITNESS
+FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF PYTHON WILL NOT
+INFRINGE ANY THIRD PARTY RIGHTS.
+
+5. PSF SHALL NOT BE LIABLE TO LICENSEE OR ANY OTHER USERS OF PYTHON
+FOR ANY INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES OR LOSS AS
+A RESULT OF MODIFYING, DISTRIBUTING, OR OTHERWISE USING PYTHON,
+OR ANY DERIVATIVE THEREOF, EVEN IF ADVISED OF THE POSSIBILITY THEREOF.
+
+6. This License Agreement will automatically terminate upon a material
+breach of its terms and conditions.
+
+7. Nothing in this License Agreement shall be deemed to create any
+relationship of agency, partnership, or joint venture between PSF and
+Licensee.  This License Agreement does not grant permission to use PSF
+trademarks or trade name in a trademark sense to endorse or promote
+products or services of Licensee, or any third party.
+
+8. By copying, installing or otherwise using Python, Licensee
+agrees to be bound by the terms and conditions of this License
+Agreement.
+```
+
+## libffi (with CPython, Windows)
+
+- Project: <https://sourceware.org/libffi/>
+- License: MIT License.
+
+CPython's `_ctypes` module loads it:
+`plugins/scripting/python_embed/DLLs/libffi-8.dll`.
+
+```
+libffi - Copyright (c) 1996-2022  Anthony Green, Red Hat, Inc and others.
+See source files for details.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+``Software''), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED ``AS IS'', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## OpenSSL (with CPython, Windows)
+
+- Project: <https://www.openssl.org/>
+- License: Apache License 2.0.
+
+CPython's `_hashlib` module loads its libcrypto:
+`plugins/scripting/python_embed/DLLs/libcrypto-3.dll`.
+
+License text: see Appendix A (Apache-2.0).
+
+## NumPy and OpenBLAS (Windows)
+
+- Projects: <https://numpy.org/> and <https://www.openblas.net/>
+- License: BSD 3-Clause License.
+
+On Windows the scripting bundle carries NumPy for the `python_script` plugin,
+in `plugins/scripting/python_embed/Lib/site-packages/`. It comes with the
+libraries its wheel bundles, in `numpy.libs`:
+
+- OpenBLAS (BSD-3-Clause), which includes LAPACK (BSD-3-Clause-Open-MPI) and
+  the GCC runtime library (GPL-3.0-or-later WITH GCC-exception-3.1);
+- Microsoft's C++ runtime.
+
+The licence texts of NumPy and of each of those libraries ship beside it, in
+`numpy-<version>.dist-info/licenses/`.
+
+```
+Copyright (c) 2005-2025, NumPy Developers.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above
+       copyright notice, this list of conditions and the following
+       disclaimer in the documentation and/or other materials provided
+       with the distribution.
+
+    * Neither the name of the NumPy Developers nor the names of any
+       contributors may be used to endorse or promote products derived
+       from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ---
