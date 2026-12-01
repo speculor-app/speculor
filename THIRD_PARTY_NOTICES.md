@@ -22,7 +22,7 @@ was built on; see "Libraries from the Linux distribution" below.
 | Qt 6 | 6.x | GNU Lesser General Public License v3.0 (with Qt LGPL Exception) | LGPL-3.0-only |
 | QtNodes (`paceholder/nodeeditor`) | git 0d28130bd0a3 | BSD 3-Clause License | BSD-3-Clause |
 | nlohmann/json | 3.11.3 | MIT License | MIT |
-| FFmpeg | 7.1.1 (Linux), 8.0.1 (Windows) | GNU LGPL v2.1 or later (v3 or later on Linux arm64) | LGPL-2.1-or-later |
+| FFmpeg | 7.1.1 (Linux), 8.0.1 (Windows) | GNU LGPL v2.1 or later (v3 or later on Linux arm64) | LGPL-2.1-or-later (LGPL-3.0-or-later on Linux arm64) |
 | nv-codec-headers | n12.2.72.0 | MIT License | MIT |
 | OpenCV | 5.0.0 | Apache License 2.0 | Apache-2.0 |
 | libpng, libtiff, zlib (in OpenCV) | 1.6, 4.7, 1.3 | libpng License v2, libtiff License, zlib License | Libpng-2.0 AND libtiff AND Zlib |
@@ -77,10 +77,9 @@ was built on; see "Libraries from the Linux distribution" below.
 | libusb | 1.0 | GNU LGPL v2.1 or later | LGPL-2.1-or-later |
 | tar1090 aircraft shapes (in `adsb_display`) | git | GNU General Public License v3.0 (one shape CC BY 4.0) | GPL-3.0-or-later AND CC-BY-4.0 |
 | ZWO ASI Camera SDK | 1.41 | MIT License | MIT |
-| QHYCCD SDK | 25.09.29 | Proprietary (QHYCCD) | LicenseRef-QHYCCD |
-| WiNRADiO G3x DDC API (Linux) | 1.x | Proprietary (WiNRADiO Communications) | LicenseRef-WiNRADiO |
+| QHYCCD SDK (Windows) | 25.09.29 | Proprietary (QHYCCD) | LicenseRef-QHYCCD |
 | Rockchip RKNN runtime (Linux arm64) | 2.3.2 | Proprietary (Rockchip) | LicenseRef-Rockchip-RKNN |
-| Rockchip MPP and RGA (Linux arm64) | — | Apache License 2.0 (MPP also MIT) | Apache-2.0 |
+| Rockchip MPP and RGA (Linux arm64) | MPP 9b56348, librga 2.1.0 | Apache License 2.0 (MPP also MIT) | Apache-2.0 |
 | Real-ESRGAN model weights | 0.2.5.0 | BSD 3-Clause License | BSD-3-Clause |
 | MobileNetV3 weights (torchvision) | — | BSD 3-Clause License | BSD-3-Clause |
 | AOD-4 dataset (training data) | 2024 | Creative Commons Attribution 4.0 | CC-BY-4.0 |
@@ -2100,31 +2099,25 @@ THE SOFTWARE.
 - Publisher: QHYCCD
 - Version: 25.09.29
 - License: proprietary; distributed as supplied in QHYCCD's SDK.
-- Files: `qhyccd.dll`, `libqhyccd.so*`
+- Files: `qhyccd.dll`
 
-The `qhy_source` plugin drives QHYCCD cameras with it.
+The `qhy_source` plugin drives QHYCCD cameras with it. On Linux it uses the
+copy that QHYCCD's own SDK installs, together with the udev rules and firmware
+the cameras need.
 
 ```
 Copyright QHYCCD(C) 2019
 ```
 
-## WiNRADiO G3x DDC API (Linux)
-
-- Publisher: WiNRADiO Communications
-- License: proprietary; distributed as supplied in WiNRADiO's Linux
-  development packages.
-- Files: `libg31ddcapi.so*`, `libg39ddcapi.so*`
-
-The `winradio_g3x` and `winradio_g39` plugins drive WiNRADiO receivers with
-them.
-
 ## Rockchip libraries (Linux arm64)
 
 - Publisher: Rockchip Electronics
 - Licenses: the RKNN runtime (`librknnrt.so`, from rknn-toolkit2 2.3.2) is
-  proprietary, distributed as Rockchip publishes it; MPP
-  (<https://github.com/rockchip-linux/mpp>) is under the Apache License 2.0
-  and the MIT License, and RGA under the Apache License 2.0; see Appendix A.
+  proprietary, distributed as Rockchip publishes it; MPP (commit `9b56348` of
+  <https://github.com/rockchip-linux/mpp>) is under the Apache License 2.0
+  and the MIT License, and RGA (librga 2.1.0, commit `1d330cc` of
+  <https://github.com/nyanmisaka/rk-mirrors>) under the Apache License 2.0;
+  see Appendix A.
 - Files: `librknnrt.so`, `librockchip_mpp.so*`, `librga.so*`
 
 `yolo_rknn_detect` runs models on the RK3588's NPU with the RKNN runtime;
