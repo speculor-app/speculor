@@ -6,7 +6,7 @@ Plugins ship as **bundles**, one archive per domain. Install only the domains yo
 
 ## Installing bundles
 
-Each bundle is a single `speculor-bundle-<name>-<version>-<platform>.zip` (or `.tar.xz`) on the [Releases page](https://github.com/speculor-app/speculor/releases). Extract it **at the Speculor install root** — the same directory as `speculor_app`. It drops plugin libraries under `plugins/<bundle-name>/` and any vendor libraries (RTL-SDR, WinRadio, embedded Python, ONNX Runtime, Postgres/Mongo clients, …) under `plugins/<bundle-name>/vendor/`. The app discovers both automatically; no configuration.
+Each bundle is a single `speculor-bundle-<name>-<version>-<platform>.zip` (or `.tar.xz`) on the [Releases page](https://github.com/speculor-app/speculor/releases). Extract it **at the Speculor install root** — the same directory as `speculor_app`. It drops plugin libraries under `plugins/<bundle-name>/` and any vendor libraries (RTL-SDR, embedded Python, ONNX Runtime, Postgres/Mongo clients, …) under `plugins/<bundle-name>/vendor/`. The app discovers both automatically; no configuration.
 
 Bundles assume the Speculor app is already installed — it provides the shared runtime (Qt, OpenCV, FFmpeg, ONNX Runtime, the Vulkan loader, libcurl, …), so bundles never duplicate those.
 
@@ -84,7 +84,7 @@ ADS-B plugins.
 
 ## sdr
 
-WinRadio receivers ship their vendor libraries in this bundle. For RTL-SDR see the [`oss`](#oss) bundle; for KrakenSDR and the coherent passive-radar chain see [`passive-radar`](#passive-radar).
+WinRadio receivers use the library that WiNRADiO's driver installs. For RTL-SDR see the [`oss`](#oss) bundle; for KrakenSDR and the coherent passive-radar chain see [`passive-radar`](#passive-radar).
 
 | Plugin | Category | What it does |
 |--------|----------|--------------|
@@ -197,7 +197,9 @@ Vendor client libraries ship in this bundle.
 Astrophotography, end to end: capture on a cooled camera, calibrate it, take the
 field rotation out, and stack. The camera SDKs (QHYCCD, ZWO ASI) and optional
 FITS support ship in this bundle, so it is self-contained — you do not also need
-`video-sources` for an astronomy camera.
+`video-sources` for an astronomy camera. On Linux, a QHY camera also needs
+QHYCCD's own SDK installed, for its udev rules and firmware, and the plugin uses
+the QHYCCD library that SDK installs.
 
 | Plugin | Category | What it does |
 |--------|----------|--------------|
@@ -329,9 +331,9 @@ Most plugins are self-contained. These need hardware support present on the mach
 
 | Plugin | Requirement |
 |--------|-------------|
-| **QHY Camera** | QHYCCD driver (vendor library ships in `astro`) |
+| **QHY Camera** | QHYCCD driver (vendor library ships in `astro` on Windows; on Linux, QHYCCD's SDK install provides it) |
 | **ZWO ASI Camera** | ZWO ASI SDK (vendor library ships in `astro`) |
-| **WinRadio G3x / G39** | WinRadio driver (vendor library ships in `sdr`) |
+| **WinRadio G3x / G39** | WiNRADiO driver, which installs the library the plugins load |
 | **RTL-SDR** / **KrakenSDR** | `librtlsdr` — see above |
 | **YOLO Detector (RKNN)** | Rockchip RK3588 NPU, aarch64-Linux only |
 | **Optical Flow (NVIDIA NVOFA)** | NVIDIA Turing/Ampere or newer |
