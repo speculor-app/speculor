@@ -2,7 +2,7 @@
 
 Speculor speaks **SAPIENT** (UK Dstl, **BSI Flex 335 v2.0** — the NATO-track open standard for autonomous-sensor interoperability) as a first-class **extension**. A Speculor node can act as a SAPIENT **sensor (ASM)**, a **fusion node (HLDMM)**, or both, and fusion nodes chain — so Speculors federate by speaking the standard itself, with no bespoke inter-Speculor protocol.
 
-SAPIENT is a **Team-tier** feature: the extension is skipped on lower licences. See [licensing.md](licensing.md).
+SAPIENT is a **Pro-tier** feature: the extension is skipped on lower licences. See [licensing.md](licensing.md).
 
 ## Architecture
 
@@ -37,7 +37,7 @@ A "central" Speculor is simply `speculor_cli` (or the app) running a project who
 
 ## Configuration
 
-SAPIENT config is **machine-level** — a property of this deployed box (role, endpoints, identity, position, TLS material), not the pipeline. In the GUI, edit it in **Preferences → Extensions** (`Ctrl+,`, Team-tier gated); it persists to the app's settings and applies at the next pipeline Start. Headless (`speculor_cli`) reads the same settings, or an ini file you name with `--sapient-config=<ini>`; no environment variable configures it. The field names below are what the extension consumes (the settings fields map onto them one-to-one).
+SAPIENT config is **machine-level** — a property of this deployed box (role, endpoints, identity, position, TLS material), not the pipeline. In the GUI, edit it in **Preferences → Extensions** (`Ctrl+,`, Pro-tier gated); it persists to the app's settings and applies at the next pipeline Start. Headless (`speculor_cli`) reads the same settings, or an ini file you name with `--sapient-config=<ini>`; no environment variable configures it. The field names below are what the extension consumes (the settings fields map onto them one-to-one).
 
 ```jsonc
 {
@@ -170,6 +170,6 @@ If a SAPIENT link won't establish or drops repeatedly, open the **SAPIENT Consol
 - **Reachability** — the fusion-node host/port (ASM) or `listen_address:listen_port` (HLDMM) is open through any firewall; the console has a built-in probe. An HLDMM with `listen_address: "127.0.0.1"` takes connections from its own machine only.
 - **TLS** — if mutual-TLS is enabled, every node must trust the same CA and present its own cert/key; a CA or path mismatch surfaces as a handshake failure.
 - **No detections leaving** — the pipeline only transmits world tracks, so it needs a `geolocation` stage after the tracker (a bare tracker has no geographic fix to send).
-- **Tier** — the extension is Team-gated; on a lower tier it stays idle even when configured.
+- **Tier** — the extension is Pro-gated; on a lower tier it stays idle even when configured.
 
 More general startup and runtime issues: [troubleshooting.md](troubleshooting.md).

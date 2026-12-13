@@ -90,7 +90,7 @@ xattr -dr com.apple.quarantine .
 
 The licence comes with your Speculor account. On first launch you sign in, or create an account, which comes with a free Community licence; the machine then downloads a signed licence file. A Community file never expires, so the app keeps running offline. A paid file is refreshed whenever the app is online; offline it lasts its month plus a 14-day grace, after which the app runs as Community until it can renew.
 
-Your licence **tier** decides what's unlocked — the headless CLI runner, MJPEG streaming, session recording & replay (Personal), DDS interoperability (Personal), and SAPIENT (Team). See [docs/licensing.md](docs/licensing.md).
+Your licence **tier** decides what's unlocked — the headless CLI runner, MJPEG streaming, session recording & replay (Personal), DDS interoperability (Personal), and SAPIENT (Pro). See [docs/licensing.md](docs/licensing.md).
 
 ## Basic usage
 

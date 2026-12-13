@@ -2,11 +2,17 @@
 
 Speculor is sold under a per-user offline-capable licence, and **the licence comes with your Speculor account**: a machine gets it by signing in. A machine must sign in once before the app starts; after that the app always starts, at Community at worst. The CLI needs a valid licence file of Personal or above.
 
+**A paid licence is bought once and kept.** It includes 12 months of updates; see [Licences you keep](#licences-you-keep).
+
 ## Licence tiers
 
-Every licence carries a **tier** encoded in the signed file. In ascending order: **Community**, **Personal**, **Indie**, **Team**, **Enterprise**. The tier drives feature-gating. A valid licence with no tier field falls back to **Community** (the lowest tier).
+Every licence carries a **tier** encoded in the signed file. In ascending order: **Community**, **Recorder**, **Personal**, **Pro**, **Enterprise**. The tier drives feature-gating. A valid licence with no tier field falls back to **Community** (the lowest tier).
 
-| Capability                       | Community | Personal / Indie / Team |
+- **Recorder** is the Speculor Sensor phone app's recording unlock. It unlocks nothing in the desktop app beyond Community, and sign-in never picks it while the account holds another licence.
+- A licence that says **Indie** or **Team** reads as **Pro**. Neither is sold any more.
+- A **node** licence is a Pro licence for one unattended machine: it runs `speculor_cli` only. In the desktop app it counts as Community, and the app's sign-in never picks it; `speculor_cli --sign-in` prefers it.
+
+| Capability                       | Community | Personal and above |
 |----------------------------------|-----------|-------------------------|
 | Build & run pipelines (app)      | Yes       | Yes                     |
 | `speculor_cli` (headless runner) | **No**    | Yes                     |
@@ -19,11 +25,23 @@ Feature gates above the base tiers:
 |---------|--------------|-------|
 | **Session recording & replay** | **Personal** | The Record button, the Recordings view (`Ctrl+3`), Tools → Session Replay, the Preferences → Recording page, and every CLI mode (`--record`, `--replay`, `--replay-dump`, `--export`). Gated in its entirety while the feature is **experimental**. Below Personal the controls are disabled with an explanatory tooltip and the CLI modes refuse to start. See [recording.md](recording.md). |
 | **DDS interoperability** | **Personal** | Expose node outputs onto a Fast DDS domain, subscribe to remote Speculor streams via the DDS Console, opt-in remote parameters and DDS-Security. Below Personal the DDS settings page and per-port exposure are disabled. See [dds.md](dds.md). |
-| **SAPIENT interoperability** | **Team** | Skipped on Community, Personal, and Indie. See [sapient.md](sapient.md). |
+| **SAPIENT interoperability** | **Pro** | Skipped on Community, Recorder and Personal. See [sapient.md](sapient.md). |
 
 **Plugin loading** is gated the same way. Each plugin declares the minimum tier it needs. At startup the app and `speculor_cli` load only plugins at or below the active tier — a higher-tier plugin is skipped during the plugin scan and never appears in the browser. See [plugins.md](plugins.md).
 
-The account and its tier are shown on the **Help → Account…** page. Upgrade through **Manage account** there, which opens the customer portal; the machine follows the account's licence at its next launch.
+The account and its tier are shown on the **Help → Account…** page. **Manage account** there opens the customer portal; the machine follows the account's licence at its next launch. To move from Personal to Pro, or to add seats to a Pro licence, contact support.
+
+## Licences you keep
+
+Personal, Pro and node licences are **bought once and kept**. Each includes **12 months of updates**: every version of Speculor released in that time runs at the licence's tier for as long as you use it, with nothing more to pay.
+
+- **A version released after your updates end runs as Community.** It says so once at launch, *Updates ended*, with the date your licence covers, and **Help → Account…** shows *Yours to keep — its updates ended before this version*. Every version released before that date keeps running at your tier: install one of those, or renew.
+- **What counts is the day the version was released**, not your machine's clock. A licence whose updates have ended stays active on your account.
+- **Renewing updates is an optional one-time purchase**: another 12 months, from the day your updates end if that has not passed yet, otherwise from the day you renew. Nothing is ever charged automatically.
+- **A founder licence**, sold before 1.0, has updates until 12 months after 1.0 ships. Until then it shows no end date, and every version runs at its tier.
+- A **refunded** licence is suspended. At the next sign-in the account gets a free Community licence if it holds no other licence the desktop can run on.
+
+A subscription bought earlier, before licences were sold once, works as it always did: the licence lasts while the subscription is paid.
 
 ## How signing in works
 
@@ -38,7 +56,7 @@ The account and its tier are shown on the **Help → Account…** page. Upgrade 
 
 The app keeps only a sign-in token, never your password: in DPAPI on Windows, in the desktop keyring (GNOME Keyring, KWallet, KeePassXC) on Linux, and otherwise in a file only your OS user can read.
 
-A single licence supports activation on up to **2 machines by default** (e.g. desktop + laptop). Additional machines return a `MACHINE_LIMIT_EXCEEDED` error; sign out on one machine, or remove it through the account dashboard, before signing in on a third.
+A Personal licence supports activation on up to **2 machines** (e.g. desktop + laptop), a Pro licence on 2 machines per seat, and a node licence on 1 machine per seat. Additional machines return a `MACHINE_LIMIT_EXCEEDED` error; sign out on one machine, or remove it through the account dashboard, before signing in on another.
 
 A machine activated with a typed key before accounts arrived keeps running on it, and asks you to sign in at each launch until you do.
 
@@ -56,10 +74,12 @@ edge box, a closed site — by hand, from any device that has internet:
 3. On the machine: **Import licence file…** (or `speculor_cli --license-import=<file>`).
    The file is checked on the machine before it is installed.
 
-The file lasts until the licence ends — for a subscription, until the end of the period
-already paid for — and is never refreshed, so the app says when it is within 30 days of
-its end; **Help → Account… → New licence file…** repeats the exchange for the same machine
-and seat. Because the machine never checks in, its clock matters: a clock more than a day
+For a licence you keep, the file lasts a year, and a new one is free at any time. For a
+subscription, it lasts until the end of the period already paid for. The file is never
+refreshed, so the app says when it is within 30 days of its end; **Help → Account… → New
+licence file…** repeats the exchange for the same machine and seat. The file carries the
+date your licence's updates end, so a version released after it runs as Community there
+too. Because the machine never checks in, its clock matters: a clock more than a day
 behind the last time Speculor ran on it is refused, since set back it would revive an
 expired file.
 
@@ -83,7 +103,7 @@ The file is an armored Ed25519-signed blob. The app verifies the signature on ev
 
 ## CLI usage
 
-`speculor_cli` requires a tier **above Community** (Personal, Indie, or Team). A Community licence (or none) makes the runner exit with code `2` and an "upgrade at &lt;portal&gt;" message. It reads the cached licence file from the same application-data path the GUI uses. Three setup paths for a headless box:
+`speculor_cli` requires **Personal or above** (Personal, Pro, or a node licence). A Community licence (or none) makes the runner exit with code `2` and an "upgrade at &lt;portal&gt;" message. It reads the cached licence file from the same application-data path the GUI uses. Three setup paths for a headless box:
 
 1. **Sign in from the CLI directly** (recommended):
 

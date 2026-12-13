@@ -103,6 +103,6 @@ Recording & replay are **experimental** and require a **Personal** licence or hi
 
 Instances must share the same `domain` (and `partition`, if set). Multicast-blocked networks need `initial_peers` or a `discovery_server`. DDS is **Personal**-tier gated — below that the settings page and per-port exposure are disabled. See [dds.md → troubleshooting](dds.md#troubleshooting).
 
-### SAPIENT connection drops or no detections (Team tier)
+### SAPIENT connection drops or no detections (Pro tier)
 
-Open the **SAPIENT Console** (Tools → Extensions) and the **Log** dock for the connection state. The most common causes are firewalling, a mutual-TLS CA mismatch, a pipeline with no `geolocation` stage after the tracker, and running below the Team tier. See [sapient.md → troubleshooting](sapient.md#troubleshooting).
+Open the **SAPIENT Console** (Tools → Extensions) and the **Log** dock for the connection state. The most common causes are firewalling, a mutual-TLS CA mismatch, a pipeline with no `geolocation` stage after the tracker, and running below the Pro tier. See [sapient.md → troubleshooting](sapient.md#troubleshooting).

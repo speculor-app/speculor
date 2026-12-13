@@ -84,6 +84,6 @@ While the pipeline is running, mutating actions (cut/paste/duplicate/delete and 
 - [cli.md](cli.md) — running pipelines headless from a `.speculor` file.
 - [project-format.md](project-format.md) — `.speculor` JSON schema.
 - [dds.md](dds.md) — connecting multiple Speculor instances over Fast DDS (Personal tier).
-- [sapient.md](sapient.md) — SAPIENT sensor interoperability (Team tier).
+- [sapient.md](sapient.md) — SAPIENT sensor interoperability (Pro tier).
 - [licensing.md](licensing.md) — licence tiers, signing in, and offline behaviour.
 - [troubleshooting.md](troubleshooting.md) — when something doesn't work.

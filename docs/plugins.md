@@ -162,7 +162,7 @@ Vendor client libraries ship in this bundle.
 | **DDS Subscribe (Record)** | Sources/Interop | Emits a record (JSON) stream received from another Speculor instance. Personal tier |
 | **DDS Subscribe (Video)** | Sources/Interop | Emits a raw video-frame stream received from another Speculor instance (best-effort, latest-wins — intended for LAN deployments). Personal tier |
 | **DDS Subscribe (Packet)** | Sources/Interop | Emits a compressed bitstream packet stream from another Speculor instance, for a local decoder node. Personal tier |
-| **World-Track Ingest** | Sources/Interop | Emits world tracks received from other SAPIENT nodes (an HLDMM's fused output) into the pipeline — see [sapient.md](sapient.md). Team tier |
+| **World-Track Ingest** | Sources/Interop | Emits world tracks received from other SAPIENT nodes (an HLDMM's fused output) into the pipeline — see [sapient.md](sapient.md). Pro tier |
 
 ## image-filters
 
