@@ -90,7 +90,7 @@ The side docks — **Modules** (left) and **Node Properties** (right) — are li
 
   It also solves from the **sky**. With the ephemeris overlay on, the Sun, Moon, naked-eye planets and bright stars are drawn at their computed positions for your time and location; click each one where it actually appears in the image and the **celestial solver** recovers the camera's full pose *and* its lens — azimuth, elevation, roll, focal length and distortion — by staged Levenberg-Marquardt fit. This is the accurate route for a camera with no usable landmarks: a night sky is a calibration target with known geometry. Markers can be toggled off once the fit is made.
 - **Pipeline Validator** — graph-level checks: unconnected blocking ports, schema mismatches, cycles, missing plugins, fan-in (two or more sources targeting the same input port), unreachable nodes, missing mandatory parameters. Available manually via Tools → Validate Pipeline, and run automatically on every Play — errors block start and pop the validator dialog; warnings/info do not block.
-- **SAPIENT Console** (Tools → Extensions → SAPIENT Console) — live status of the **SAPIENT** interoperability extension (role, endpoint, connection state, detections sent/received, tasks) plus a reachability probe. SAPIENT (NATO BSI Flex 335 v2.0) is configured under Settings → Extensions and is **Team-tier** gated. See [sapient.md](sapient.md).
+- **SAPIENT Console** (Tools → Extensions → SAPIENT Console) — live status of the **SAPIENT** interoperability extension (role, endpoint, connection state, detections sent/received, tasks) plus a reachability probe. SAPIENT (NATO BSI Flex 335 v2.0) is configured under Settings → Extensions and is **Pro-tier** gated. See [sapient.md](sapient.md).
 - **DDS Console** (Tools → Extensions → DDS Console) — browses live Speculor instances on the Fast DDS domain and lists their exposed streams. Select a stream, pick a target `dds_subscribe` node from the **Bind to:** dropdown, and click **Bind stream** to wire it. Works with the engine stopped (its own read-only participant). **DDS** interoperability is configured under Settings → Extensions and is **Personal-tier** gated. See [dds.md](dds.md).
 
 ## Extensions
@@ -100,7 +100,7 @@ Interoperability **extensions** plug the engine into other systems. Each one sel
 | Extension | Tier | What it does |
 |-----------|------|--------------|
 | **Fast DDS** | Personal | Speculor ↔ Speculor: expose any node's output ports on a DDS domain, subscribe to remote streams as ordinary source nodes, share one disciplined clock, opt-in remote parameters. See [dds.md](dds.md). |
-| **SAPIENT** | Team | NATO/UK Dstl BSI Flex 335 v2.0 sensor interoperability: act as a sensor (ASM), a fusion node (HLDMM), or both; fusion nodes chain. See [sapient.md](sapient.md). |
+| **SAPIENT** | Pro | NATO/UK Dstl BSI Flex 335 v2.0 sensor interoperability: act as a sensor (ASM), a fusion node (HLDMM), or both; fusion nodes chain. See [sapient.md](sapient.md). |
 
 ## Plugin config panel
 

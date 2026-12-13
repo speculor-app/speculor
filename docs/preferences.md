@@ -4,7 +4,7 @@ Application-wide preferences live in `QSettings` under `preferences/*`. Open the
 
 The dialog has eight pages, selected from the sidebar: **GPU**, **Interface**, **Logging**, **Reliability**, **Performance**, **Recording**, **Time Sync**, and **Extensions**. GPU and Interface require an app restart (the GPU context isn't hot-swappable; `QT_SCALE_FACTOR` is read only at `QApplication` construction). Reliability, Performance, and Recording apply at the next pipeline start; Logging and Time Sync apply immediately.
 
-The **Extensions** page is registry-driven: each interoperability extension self-registers its own settings page — tier-gated (DDS Personal, SAPIENT Team) — and its keys live under `extensions/<id>/*`, **not** `preferences/*`. See [dds.md](dds.md#configuration) and [sapient.md](sapient.md#configuration) for the per-extension keys.
+The **Extensions** page is registry-driven: each interoperability extension self-registers its own settings page — tier-gated (DDS Personal, SAPIENT Pro) — and its keys live under `extensions/<id>/*`, **not** `preferences/*`. See [dds.md](dds.md#configuration) and [sapient.md](sapient.md#configuration) for the per-extension keys.
 
 ## GPU profiles
 
@@ -129,7 +129,7 @@ Registry-driven — each interoperability extension contributes its own page, an
 | Extension | Tier | Keys | Reference |
 |-----------|------|------|-----------|
 | **Fast DDS** | Personal | `extensions/dds/*` | [dds.md](dds.md#configuration) |
-| **SAPIENT** | Team | `extensions/sapient/*` | [sapient.md](sapient.md#configuration) |
+| **SAPIENT** | Pro | `extensions/sapient/*` | [sapient.md](sapient.md#configuration) |
 
 Below the required tier a page is visible but disabled.
 
