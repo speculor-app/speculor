@@ -113,8 +113,8 @@ By default the DDS domain is a **trusted-LAN segment**: domain id + partition gi
 
 Security is **opt-in** and never auto-detected — the trust boundary is always an explicit choice. Configure it under `extensions/dds/security/*` (Preferences → Extensions → Fast DDS, or the shared ini / `--dds-config`):
 
-- **`mode = secure`** enables DDS-Security **PKI-DH mutual authentication**: every participant presents an X.509 identity certificate, and only those whose certificate chains to the configured `ca_cert` are admitted — any other participant is rejected at the handshake and never even sees the domain's endpoints. Requires `ca_cert`, `identity_cert` and `private_key` (PEM paths); `key_password` if the key is encrypted. Set `require_secure = true` to turn a misconfiguration (missing certs, or `mode` left `off`) into a hard startup failure instead of a silent fall-back to an open participant.
-- **Encryption + per-topic access control** layer on top of `secure` when you also supply a signed **governance** + **permissions** pair (`governance` / `permissions`, signed by `permissions_ca` — blank uses `ca_cert`). The governance turns on AES-GCM protection and join access control; the permissions grant each participant — by its certificate subject DN — publish/subscribe on specific topics. **Both are optional**: without them, `secure` is authentication-only (outsiders rejected, but traffic between authenticated peers is cleartext on the domain); add them only when you need the wire encrypted.
+- **`mode = secure`** enables DDS-Security **PKI-DH mutual authentication**: every participant presents an X.509 identity certificate, and only those whose certificate chains to the configured `ca_cert` are admitted — any other participant is rejected at the handshake and never even sees the domain's endpoints. Requires `ca_cert`, `identity_cert` and `private_key` (PEM paths); `key_password` if the key is encrypted. Without all three it refuses to start. Set `require_secure = true` to refuse to start while `mode` is `off` too. Versions up to 0.33.0 ignore `require_secure` while `mode` is `off`, and treat a misspelt `mode` as `off` unless `require_secure` is set. In both cases they run unsecured without saying so.
+- **Encryption + per-topic access control** layer on top of `secure` when you also supply a signed **governance** + **permissions** pair (`governance` / `permissions`, signed by `permissions_ca` — blank uses `ca_cert`). The governance turns on AES-GCM protection and join access control; the permissions grant each participant — by its certificate subject DN — publish/subscribe on specific topics. **Both are optional**: without them, `secure` is authentication-only (outsiders rejected, but traffic between authenticated peers is cleartext on the domain); add them only when you need the wire encrypted. Give both or neither: with only one, versions up to 0.33.0 encrypt nothing without saying so, and later ones refuse to start.
 - **`mode = transport`** (TLS-over-TCP) is a deliberately deferred future option — it is not offered in the Preferences mode picker (only `off` / `secure`), and is strictly weaker than `secure`; if forced via the ini it refuses to start rather than running open.
 
 Leave `allow_remote_params` off on exposed hosts unless you need remote writes.
@@ -153,7 +153,7 @@ AES-GCM is per-sample CPU, multiplied across every stream — costly on raw mega
   <data_protection_kind>ENCRYPT</data_protection_kind>
   ...
 </topic_rule>
-<!-- bulk frame streams: sign-only (access control + integrity, no per-pixel crypto) -->
+<!-- bulk frame streams: access control only, neither encrypted nor signed -->
 <topic_rule>
   <topic_expression>spc/stream/*</topic_expression>
   <data_protection_kind>NONE</data_protection_kind>
@@ -161,7 +161,7 @@ AES-GCM is per-sample CPU, multiplied across every stream — costly on raw mega
 </topic_rule>
 ```
 
-Pay crypto for identity and control (`spc/directory`, `spc/params/*`, `spc/time/*`) and keep the megapixel frame topics (`spc/stream/*`) sign-only where the LAN is the trust boundary.
+Pay crypto for identity and control (`spc/directory`, `spc/params/*`, `spc/time/*`) and leave the megapixel frame topics (`spc/stream/*`) at `NONE` only where the LAN is the trust boundary: unless `metadata_protection_kind` or `rtps_protection_kind` covers them, anyone on that network can read the frames, or change them on the way. `SIGN` lets the receiver detect a change, at the cost of an authentication code over every frame, but the frames stay readable.
 
 ## Troubleshooting
 
