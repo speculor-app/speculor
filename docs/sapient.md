@@ -30,14 +30,14 @@ SAPIENT is a **Pro-tier** feature: the extension is skipped on lower licences. S
 
 | Role | Behaviour |
 |------|-----------|
-| **`asm`** (default) | Connects out to a fusion node; sends Registration → periodic StatusReport (with optional `node_location`) + DetectionReports built from the world-track bus. Reconnects with exponential backoff. |
+| **`asm`** (default) | Connects out to a fusion node; sends Registration → a StatusReport every 5 s (with optional `node_location`) + DetectionReports built from the world-track bus. Reconnects with exponential backoff. |
 | **`hldmm`** / **`fusion`** | Listens for ASM connections; ingests their detections and **fuses** across sensors (association + bearing triangulation) into global tracks, which it republishes on the local bus. With a parent configured it also **uplinks** its fused output upward as an ASM (chaining). |
 
-A "central" Speculor is simply `speculor_cli` (or the app) running a project whose SAPIENT extension is in `hldmm` role — not a separate binary.
+A "central" Speculor is simply `speculor_cli` (or the app) running a project on a box whose SAPIENT role is `hldmm` — not a separate binary.
 
 ## Configuration
 
-SAPIENT config is **machine-level** — a property of this deployed box (role, endpoints, identity, position, TLS material), not the pipeline. In the GUI, edit it in **Preferences → Extensions** (`Ctrl+,`, Pro-tier gated); it persists to the app's settings and applies at the next pipeline Start. Headless (`speculor_cli`) reads the same settings, or an ini file you name with `--sapient-config=<ini>`; no environment variable configures it. The field names below are what the extension consumes (the settings fields map onto them one-to-one).
+SAPIENT config is **machine-level** — a property of this deployed box (role, endpoints, identity, position, TLS material), not the pipeline. In the GUI, edit it in **Preferences → Extensions** (`Ctrl+,`, Pro-tier gated); it persists to the app's settings and applies at the next pipeline Start. Headless (`speculor_cli`) reads the same settings, or an ini file you name with `--sapient-config=<ini>`; no environment variable configures it. The field names below are what the extension consumes; in the settings each is `extensions/sapient/<name>`, and `lat`, `lon` and `alt` count only when `has_position` is `true`.
 
 ```jsonc
 {
@@ -53,7 +53,6 @@ SAPIENT config is **machine-level** — a property of this deployed box (role, e
         "host": "10.0.0.5",           // fusion-node host to connect to
         "port": 7000,
         "name": "Speculor Camera 1",
-        "status_interval_s": 5.0,
         "lat": 51.5074,               // fixed-install sensor position (optional):
         "lon": -0.1278,               //   reported as StatusReport node_location so
         "alt": 35.0,                  //   an HLDMM can triangulate bearing-only tracks
@@ -91,7 +90,7 @@ The HLDMM fuses detections from multiple ASMs:
 
 - **Association** — `(sensor, object)` continuity first, then a world-geometry gate (geodetic distance, ray-perpendicular distance, or ray-ray closest approach for bearing-only) → stable **global track IDs**. The same target seen by two sensors becomes one world track.
 - **Estimation** —
-  - ≥2 **bearing** rays from different sensors → **triangulation** (least-squares closest point of the rays → a full 3D fix with no single-sensor altitude assumption; covariance from the normal-equations inverse). Each ASM's origin comes from its StatusReport `node_location` (configure `lat`/`lon`/`alt`).
+  - ≥2 **bearing** rays from different sensors → **triangulation** (least-squares closest point of the rays → a full 3D fix with no single-sensor altitude assumption; covariance from the normal-equations inverse). Each ASM's origin comes from its StatusReport `node_location` (configure `lat`/`lon`/`alt`); the bearings of an ASM that reports none are dropped.
   - **geodetic** fixes → confidence-weighted mean.
   - a lone bearing → spherical passthrough until a second ray arrives.
 
@@ -117,11 +116,11 @@ A C2 (or parent HLDMM) can re-task a Speculor over SAPIENT. The extension decode
 
 | SAPIENT command | Effect |
 |---|---|
-| `look_at` (range-bearing) | **Slew** → `cam_azimuth` / `cam_elevation` (+ `heading`/`pitch`/… aliases) |
-| `detection_threshold` / `detection_report_rate` | detector sensitivity (`confidence_threshold` …); LOW/MEDIUM/HIGH → 0.7 / 0.5 / 0.3 |
-| `classification_threshold` | classifier sensitivity |
+| `look_at` (range-bearing, or one location when this ASM's position is set) | sets `cam_azimuth` / `cam_elevation` (or the `heading`/`pitch`/… aliases) on every node that has them: the direction the nodes take the camera to point in, or a Fisheye Dewarper's view. It moves no mount |
+| `detection_threshold` / `detection_report_rate` | sets `confidence_threshold`, `threshold`, `score_threshold` or `sensitivity`, the first one a node has, on every node; LOW/MEDIUM/HIGH → 0.7 / 0.5 / 0.3. The neural detectors call theirs `confidence`, so it does not change them |
+| `classification_threshold` | sets `classification_threshold` or `class_threshold`; no shipped plugin has either, so it is rejected |
 
-Unmapped commands (e.g. free-form `mode_change`) get a well-formed `TaskACK(rejected)` so conformance stays green. A task is accepted if at least one node exposed the targeted parameter.
+Unmapped commands (e.g. free-form `mode_change`) get a well-formed `TaskACK(rejected)` so conformance stays green, and so do STOP and PAUSE, since a task is applied at once and not kept. A task is accepted if at least one node exposed the targeted parameter.
 
 ## Mutual-TLS
 
@@ -150,13 +149,13 @@ Ship `ca.pem` to every node; give each node its own `node.pem`/`node.key`. Verif
 
 The official **`dstl/BSI-Flex-335-v2-Test-Harness`** (Apache-2.0) is the counterpart node for validating both roles. It is an external tool. Procedure:
 
-1. **ASM:** run the harness as an HLDMM; point a Speculor `asm`-role project at it (`host`/`port`). The harness validates Registration → Status cadence → DetectionReport → Alert, plaintext first, then under mutual-TLS.
-2. **HLDMM:** run a Speculor `hldmm`-role project; point the harness's ASM simulator at its `listen_port` and confirm ingest + fused output.
-3. **Tasking:** issue `Task`s from the harness and confirm `TaskACK`s (accepted for slew/threshold, well-formed rejected for unsupported commands).
+1. **ASM:** run the harness as an HLDMM; point a Speculor in the `asm` role at it (`host`/`port`). The harness validates Registration → Status cadence → DetectionReport, plaintext first, then under mutual-TLS. Speculor sends no Alerts.
+2. **HLDMM:** run a Speculor in the `hldmm` role; point the harness's ASM simulator at its `listen_port` and confirm ingest + fused output.
+3. **Tasking:** issue `Task`s from the harness and confirm `TaskACK`s (accepted for `look_at` and the detection threshold when a node has the parameter, well-formed rejected for unsupported commands).
 
 ## Resilience notes
 
-- ASM reconnects with exponential backoff (`reconnect_backoff_max_ms`); detections queue (bounded, oldest-dropped) while disconnected.
+- ASM reconnects with exponential backoff (1 s, doubling to 30 s); detections queue (up to 1000, oldest-dropped) while disconnected.
 - HLDMM accepts per-client threads with a two-phase stop (shutdown-to-unblock, then join); the TLS handshake runs per client, bounded at 15 s, so a slow client can't stall `accept`.
 - HLDMM serves at most 128 clients at once; it closes further connections on arrival and counts them as `clients_refused` in the SAPIENT Console's status. On Windows its port is bound for exclusive use, so another process can't bind it too and take its connections.
 - Bus delivery is decoupled from the engine hot path (bounded ring + delivery thread), so a slow/blocked network peer never stalls processing.
@@ -165,10 +164,10 @@ The official **`dstl/BSI-Flex-335-v2-Test-Harness`** (Apache-2.0) is the counter
 
 ## Troubleshooting
 
-If a SAPIENT link won't establish or drops repeatedly, open the **SAPIENT Console** (Tools → Extensions) and the **Log** dock for the connection state, then check:
+If a SAPIENT link won't establish or drops repeatedly, open the **SAPIENT Console** (Tools → Extensions) for the connection state, then check:
 
 - **Reachability** — the fusion-node host/port (ASM) or `listen_address:listen_port` (HLDMM) is open through any firewall; the console has a built-in probe. An HLDMM with `listen_address: "127.0.0.1"` takes connections from its own machine only.
-- **TLS** — if mutual-TLS is enabled, every node must trust the same CA and present its own cert/key; a CA or path mismatch surfaces as a handshake failure.
+- **TLS** — if mutual-TLS is enabled, every node must trust the same CA and present its own cert/key; a CA or path mismatch leaves an ASM *not connected* in the console, with nothing in the log. An HLDMM whose own CA, certificate or key does not load says so in the log and does not listen.
 - **No detections leaving** — the pipeline only transmits world tracks, so it needs a `geolocation` stage after the tracker (a bare tracker has no geographic fix to send).
 - **Tier** — the extension is Pro-gated; on a lower tier it stays idle even when configured.
 

@@ -1,6 +1,6 @@
 # Licensing
 
-Speculor is sold under a per-user offline-capable licence, and **the licence comes with your Speculor account**: a machine gets it by signing in. A machine must sign in once before the app starts; after that the app always starts, at Community at worst. The CLI needs a valid licence file of Personal or above.
+Speculor is sold under a per-user offline-capable licence, and **the licence comes with your Speculor account**: a machine gets it by signing in. A machine must sign in once before the app starts; after that the app also starts with no internet, at Community at worst. The CLI needs a valid licence file of Personal or above.
 
 **A paid licence is bought once and kept.** It includes 12 months of updates; see [Licences you keep](#licences-you-keep).
 
@@ -24,10 +24,10 @@ Feature gates above the base tiers:
 | Feature | Minimum tier | Notes |
 |---------|--------------|-------|
 | **Session recording & replay** | **Personal** | The Record button, the Recordings view (`Ctrl+3`), Tools → Session Replay, the Preferences → Recording page, and every CLI mode (`--record`, `--replay`, `--replay-dump`, `--export`). Gated in its entirety while the feature is **experimental**. Below Personal the controls are disabled with an explanatory tooltip and the CLI modes refuse to start. See [recording.md](recording.md). |
-| **DDS interoperability** | **Personal** | Expose node outputs onto a Fast DDS domain, subscribe to remote Speculor streams via the DDS Console, opt-in remote parameters and DDS-Security. Below Personal the DDS settings page and per-port exposure are disabled. See [dds.md](dds.md). |
+| **DDS interoperability** | **Personal** | Expose node outputs onto a Fast DDS domain, subscribe to remote Speculor streams via the DDS Console, opt-in remote parameters and DDS-Security. Below Personal the DDS settings page is disabled and the extension does not start, so exposed ports publish nothing. See [dds.md](dds.md). |
 | **SAPIENT interoperability** | **Pro** | Skipped on Community, Recorder and Personal. See [sapient.md](sapient.md). |
 
-**Plugin loading** is gated the same way. Each plugin declares the minimum tier it needs. At startup the app and `speculor_cli` load only plugins at or below the active tier — a higher-tier plugin is skipped during the plugin scan and never appears in the browser. See [plugins.md](plugins.md).
+**Plugin loading** is gated the same way. Each plugin declares the minimum tier it needs. At startup the app and `speculor_cli` load only plugins at or below the active tier — a higher-tier plugin is skipped during the plugin scan and stays out of the browser until the licence reaches its tier. See [plugins.md](plugins.md).
 
 The account and its tier are shown on the **Help → Account…** page. **Manage account** there opens the customer portal; the machine follows the account's licence at its next launch. To move from Personal to Pro, or to add seats to a Pro licence, contact support.
 
@@ -54,9 +54,9 @@ A subscription bought earlier, before licences were sold once, works as it alway
    When the app is online it renews the sign-in and refreshes the licence file in the background ~2 s after the main window appears; if the account now carries a different licence (an upgrade, a purchase, or a subscription that ended and left the free Community licence), the machine moves to it. A file that has run out is renewed at launch the same way, before the app starts.
 4. **Help → Account… → Sign out** signs the machine out and gives its licence slot back, so another machine can use it.
 
-The app keeps only a sign-in token, never your password: in DPAPI on Windows, in the desktop keyring (GNOME Keyring, KWallet, KeePassXC) on Linux, and otherwise in a file only your OS user can read.
+The app keeps a sign-in token and the licence key, never your password: in DPAPI on Windows, in the desktop keyring (GNOME Keyring, KWallet, KeePassXC) on Linux, and otherwise in a file only your OS user can read.
 
-A Personal licence supports activation on up to **2 machines** (e.g. desktop + laptop), a Pro licence on 2 machines per seat, and a node licence on 1 machine per seat. Additional machines return a `MACHINE_LIMIT_EXCEEDED` error; sign out on one machine, or remove it through the account dashboard, before signing in on another.
+A Community licence supports activation on 1 machine, a Personal licence on up to **2 machines** (e.g. desktop + laptop), a Pro licence on 2 machines per seat, and a node licence on 1 machine per seat. Additional machines return a `MACHINE_LIMIT_EXCEEDED` error; sign out on one machine, or remove it through the account dashboard, before signing in on another.
 
 A machine activated with a typed key before accounts arrived keeps running on it, and asks you to sign in at each launch until you do.
 
@@ -103,7 +103,7 @@ The file is an armored Ed25519-signed blob. The app verifies the signature on ev
 
 ## CLI usage
 
-`speculor_cli` requires **Personal or above** (Personal, Pro, or a node licence). A Community licence (or none) makes the runner exit with code `2` and an "upgrade at &lt;portal&gt;" message. It reads the cached licence file from the same application-data path the GUI uses. Three setup paths for a headless box:
+`speculor_cli` requires **Personal or above** (Personal, Pro, Enterprise, or a node licence). A lower licence makes the runner exit with code `2` and an "Upgrade at &lt;portal&gt;" message; with none, it exits with the same code and says how to sign in. It reads the cached licence file from the same application-data path the GUI uses. Three setup paths for a headless box:
 
 1. **Sign in from the CLI directly** (recommended):
 
@@ -113,9 +113,9 @@ The file is an armored Ed25519-signed blob. The app verifies the signature on ev
    # optional: --license-file=/srv/speculor/license.lic
    ```
 
-   Prints an address and a short code. Open the address in a browser on any device, sign in and enter the code; the CLI then activates this machine with the account's licence, writes the signed file, and exits. Only approve a code you started yourself.
+   Prints an address and a short code. Open the address in a browser on any device, sign in and enter the code; the CLI then activates this machine with the account's licence, writes the signed file, and exits. Only approve a code you started yourself. `speculor_cli` does not renew that file: run `--sign-in` again before it runs out (a month, plus the 14 days' grace).
 
-2. Sign in to Speculor once on a desktop machine as the same OS user, then hand-copy `license.lic` to the headless machine's application-data path above.
+2. Sign in to the Speculor app on the same machine, as the same OS user. The CLI reads the file the app stored, and the app renews it each time it runs online.
 
 3. Pass `--license-file=<path>` to point the gate at a licence file shipped out-of-band:
 
@@ -123,7 +123,7 @@ The file is an armored Ed25519-signed blob. The app verifies the signature on ev
    ./speculor_cli project.speculor --license-file=/srv/speculor/license.lic
    ```
 
-Per-machine binding still applies in cases (2) and (3) — the fingerprint hash in the file must match the headless machine, so the file must have been issued for that exact host.
+Per-machine binding still applies in case (3) — the fingerprint hash in the file must match the headless machine, so the file must have been issued for that exact host.
 
 See [cli.md](cli.md) for the rest of the CLI reference.
 
@@ -139,6 +139,7 @@ See [cli.md](cli.md) for the rest of the CLI reference.
 | `now > expiry`, `now < expiry + grace` (14 days)   | AllowWithWarning |
 | `now > expiry + grace`                             | Block         |
 | File claims issued > 24 h in the future            | Block         |
+| Offline file, clock > 24 h behind the last run     | Block         |
 
 **What Block means at launch:**
 

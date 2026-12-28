@@ -11,7 +11,7 @@ The recording & replay feature set is **experimental** and requires a **Personal
 
 Recording is designed to never slow the pipeline down: taps copy into bounded spools and background threads do the writing. If the disk can't keep up, the newest data is dropped and the loss window is recorded as a **gap** (see below) — the pipeline itself is unaffected.
 
-While a session is recording, **every node is captured** — including a node whose only output is left unconnected (e.g. an audio or signal branch you want recorded but not processed downstream). The recorder counts as a consumer, so such nodes run and record instead of being skipped as idle. This only applies while recording; a normal run still skips nodes nobody consumes.
+While a session is recording, **every captured node runs** — the data sources, or every node in Full mode (see below) — including a node whose only output is left unconnected (e.g. an audio or signal branch you want recorded but not processed downstream). The recorder counts as a consumer, so such nodes run and record instead of being skipped as idle. This only applies while recording; a normal run still skips nodes nobody consumes.
 
 ### Capture modes
 
@@ -20,23 +20,24 @@ A session is recorded in one of two explicit modes, chosen in **Preferences → 
 - **Sources** (default) — only **data-source** nodes are tapped, and *all* their outputs are (frames, packets, and structured data). A data source is a plugin that ingests from *outside* the pipeline — camera, SDR, audio, GPS, file, network, synthetic generator. Derived nodes (spectrum, oscilloscope, detectors, overlays) are **not** recorded. Leanest on disk. Intended for **reinjection replay**: the recorded sources are fed back through the live pipeline so every derived view **recomputes**.
 - **Full** — **every** node's outputs are tapped (one video per frame-producing node, plus all structured traffic), so the session can be **scrubbed forward/back over every view**. Much larger.
 
-The mode decides the replay backend automatically: opening a **Sources** recording runs it as a reinjection replay (its derived views were never recorded, so faithful scrub isn't possible), while a **Full** recording scrubs faithfully. A Sources recording opened on a machine where none of its source plugins are installed, or none under this licence, plays as recorded instead, showing the sources' own outputs, since the pipeline cannot run them again there.
+The mode decides the replay backend automatically: opening a **Sources** recording runs it as a reinjection replay (its derived views were never recorded, so faithful scrub isn't possible), while a **Full** recording scrubs faithfully. A Sources recording opened on a machine where any plugin of its pipeline is not installed, or needs a higher licence tier, plays as recorded instead, showing the sources' own outputs, since the pipeline cannot run again there.
 
 ### What lands in the session folder
 
 | File | Content |
 |------|---------|
 | `session.json` | Manifest: capture mode, session span, clock anchor, channel inventory, per-part time origins, gap windows, and `streams`, the stream each node carries (see below). Written when recording starts and rewritten as each part closes, so it always lists the finished parts; `complete` turns `true` at a clean stop. |
-| `node-<id>[-partN].mkv` | A recorded node's video (data sources in Sources mode; every frame-producing node in Full mode). Compressed sources (RTSP/file) are stored **without re-encoding** (bitstream passthrough, ~0 CPU); sources with no compressed stream (USB/synthetic/astro) are encoded recorder-side (H.264 when an encoder is available, lossless FFV1 otherwise). Audio is muxed alongside when the source carries it. |
+| `node-<id>[-partN].mkv` | A recorded node's video (data sources in Sources mode; every frame-producing node in Full mode). Compressed sources (RTSP/file) are stored **without re-encoding** (bitstream passthrough, ~0 CPU); sources with no compressed stream (USB/synthetic/astro) are encoded recorder-side (HEVC or H.264 when a hardware encoder is available, lossless FFV1 otherwise). Audio is muxed alongside when the source carries it. |
 | `traffic[-partN].mcap` | Structured traffic, one topic per node/port (`/nodes/3/ports/0/table`, `/nodes/5/params`, `/health`, `/gaps`, `/events`, …) — data-source ports only in Sources mode, every port in Full mode. Standard [MCAP](https://mcap.dev) — opens in Foxglove or the `mcap` CLI. Table schemas are embedded, so files are self-describing. Every datum keeps the time and sequence number it carried: a table in its header, a scalar, record or control message as `{"timestamp_ns": …, "frame_number": …, "data": <its JSON>}` on a channel marked `speculor.stamped`. |
 | `events.json` | Event summary written at stop: logical count + a downsampled timeline. Lets the Recordings browser preview events without opening the mcap. |
-| `poster.jpg` | A 16:9 poster cover frame captured for the session, shown on the Recordings card (absent when the recorder captured no frame). |
+| `poster.jpg` | A cover image for the session, shown on the Recordings card: a frame from the run, or the dashboard if it was on screen during it (absent when neither gave a picture). |
 | `event_thumbs.json` | Downsampled event thumbnail crops — the Recordings card / event timeline reads these off-thread for hover previews, never the multi-GB mcap. |
 | `graph.speculor` | The exact pipeline that produced the session — replay rebuilds from this. |
+| `integrity.json` | The session's seal, written after the stop: the SHA-256 of every file, signed with a key this install keeps and timestamped. **Verify** on the session's card and `speculor_cli --verify` check the files against it. |
 
 A device with no pipeline, such as a phone, names its channels for the stream they carry (`/nodes/imu/ports/0/table`) rather than a node id. `streams` in `session.json` maps node ids to those names (`{"7": "imu"}`), taken from the parameter each node's plugin marks as its stream binding, such as a DDS Subscribe node's Remote Node ID. Replay uses it to put each named channel on its node. A session without the field is matched through the DDS Subscribe nodes in `graph.speculor`.
 
-Long recordings **segment automatically**: video parts roll (keyframe-aligned) at the video part size (default 1024 MB) and MCAP parts at the data part size (default 512 MB). Recorder memory is bounded by the memory spool (default 64 MB). All budgets live in **Preferences → Recording**, and `speculor_cli` reads the same settings — see [cli.md](cli.md#recording-storage-budgets).
+Long recordings **segment automatically**: video parts roll (keyframe-aligned) at the video part size (default 1024 MB) and MCAP parts at the data part size (default 512 MB). Each recorder's memory (video, structured traffic) is bounded by the memory spool (default 64 MB). All budgets live in **Preferences → Recording**, and `speculor_cli` reads the same settings — see [cli.md](cli.md#recording-storage-budgets).
 
 ### When the recorder cannot keep up
 
@@ -52,7 +53,7 @@ Sessions recorded before manifest schema `/4` carry no `traffic` object. Those r
 
 If a recording does drop, the first thing to check is **Preferences → Recording → data compression**. The writer is a single thread, and a codec it cannot sustain is the usual cause; the default (zstd) is chosen for throughput first.
 
-Crash tolerance: a crash, kill or power loss loses at most the part that was being written. The manifest is kept current as each part closes, so an interrupted session still opens, with every finished part, and its `session.json` says `"complete": false`. A traffic part cut short is skipped with a warning rather than failing the session. Within an open MCAP part, the writer flushes every 2 s.
+Crash tolerance: a crash, kill or power loss loses at most the part that was being written. The manifest is kept current as each part closes, so an interrupted session still opens, with every finished part, and its `session.json` says `"complete": false`. A traffic part cut short is read as far as it was written, and one that cannot be opened at all is skipped with a warning rather than failing the session. Within an open MCAP part, the writer flushes every 2 s.
 
 ### Pre-record ("save the incident")
 
@@ -67,18 +68,18 @@ Compressed (passthrough) sources and structured traffic ring in full; frame-enco
 
 Plugins (and users) flag **notable events of interest** — "active track acquired", "object entered zone", "alert" — as structured events with a graduated severity (info/notice/warning/critical), an optional frame region or geo point, and BEGIN/END pairing so an *interval* (a track active for a span of time) shows as a bar rather than a dot. Events are recorded to the `/events` stream in `traffic.mcap` and delivered live to the GUI.
 
-- In **Session Replay** they appear as a strip above the scrubber (dots for instants, colored bars for intervals, click/hover to seek) and in an **Events** tab. Events carrying a frame region also draw their bounding box — severity-coloured, labelled — over the decoded video for as long as they're active at the scrub cursor.
-- A live run shows events in the **Events** dock panel (timeline + log); **instant** events with a geo point pin on the **Map** gadget (right-click the map to drop one).
+- In **Session Replay** they appear as a strip above the scrubber (diamonds for instants, colored bars for intervals, click to seek, hover for details) and in an **Events** tab. Events carrying a frame region also draw their bounding box — severity-coloured, labelled — over the decoded video for as long as they're active at the scrub cursor.
+- A live run shows events in the **Events** dock panel (timeline + log); **instant** events with a geo point pin on the **GPS Map Tracker** gadget (right-click the map in view mode to drop one).
 
 An event can also carry a small **event snapshot** — a JPEG crop of the frame at the moment/region of interest (e.g. the SORT tracker attaches a crop of a track's bounding box when it's first confirmed). The engine crops the region, downscales the long side to ≤128 px, and JPEG-encodes it on a worker thread off the hot path. GPU-only frames with no CPU-readable pixels are delivered as plain events in this release. The crop shows in the event tooltip on the live timeline / log and, once recorded, on the Session Replay event strip; the live view bounds thumbnail memory with a byte-budget LRU so a long, event-heavy run can't grow without limit.
 
-You can drop a **manual event** from the Events panel (live) or the Session Replay **Add Event at Cursor** button (stored in a `manual_events.jsonl` sidecar), or, headless, with `speculor_cli … --record --mark=<sec>[-<sec>]:<label>`.
+You can drop a **manual event** from the Events panel (live) or the Session Replay **Add Event at Cursor** button (stored in a `.manual_events.jsonl` sidecar), or, headless, with `speculor_cli … --record --mark=<sec>[-<sec>]:<label>`.
 
 ## Browsing recordings (Recordings view)
 
-**Windows → Recordings** (`Ctrl+3`) is the home for captured sessions and the single entry point for everything recording-related: a full-page browser that scans the recordings folder and lists every session newest-first as a card — a poster cover frame, the project name, a type badge (SOURCES / FULL), start → end and duration, the pipeline summary (node count + names), and an event count with a preview timeline whose points reveal thumbnail crops on hover, plus **Open**, **Reveal** and **Delete** actions.
+**Windows → Recordings** (`Ctrl+3`) is the home for captured sessions: a full-page browser that scans the recordings folder and lists every session newest-first as a card — a cover image, the project name, a type badge (SOURCES / FULL), start → end and duration, the pipeline summary (node count + names), and an event count with a preview timeline whose points reveal thumbnail crops on hover, plus **Open**, **Verify** (for a sealed session), **Reveal** and **Delete** actions.
 
-Open (or double-click) enters Replay Mode with the right backend for the recording's mode. Cards read only the small sidecar files (`session.json`, `graph.speculor`, `events.json`, `poster.jpg`, `event_thumbs.json`), so the list builds without touching the mcap. The header's **Open Other…** button opens a session that lives outside the configured folder, and **Open Folder** reveals the root in your file manager.
+Open (or double-click) enters Replay Mode with the right backend for the recording's mode. Cards read only the small sidecar files (`session.json`, `graph.speculor`, `events.json`, `poster.jpg`, `event_thumbs.json`), so the list builds without touching the mcap. The header's **Open Other…** button opens a session that lives outside the configured folder, **Import Bundle…** unpacks a `.spcsession` or `.zip` bundle into the folder, **Refresh** scans it again, and **Open Folder** reveals the root in your file manager.
 
 ## Device recordings (Sensor Analyzer)
 
@@ -116,9 +117,9 @@ Opening a **Sources** recording from the Recordings view (or `speculor_cli --rep
 
 Notes:
 
-- Source plugins never start during replay, so a session recorded against an RTSP camera replays on a machine that can't reach that camera. The other plugins in the graph must be installed.
+- Source plugins never start during replay, so a session recorded against an RTSP camera replays on a machine that can't reach that camera. Every plugin in the graph must be installed, the source plugins included.
 - Interoperability extensions (SAPIENT/DDS) stay disabled — a replayed incident can't publish tracks to live peers.
-- Terminal side-effect sinks (network / DB / file recorders, streaming servers, MLAT upload, external feeds) are **skipped** during reinjection replay, so replaying a recorded incident never re-broadcasts, re-uploads, or re-records it.
+- Nodes that act outside the pipeline (network / DB / file recorders, streaming servers, MLAT upload, external feeds, mount and PTZ drivers) are **skipped** during reinjection replay, so replaying a recorded incident never re-broadcasts, re-uploads, or re-records it, and never moves a mount.
 - Downstream nodes genuinely recompute, so results can differ in small ways run-to-run (tracker IDs etc.). For a bit-faithful view of what happened, use Session Replay; for "what would happen if", reinjection is the tool — combine `--replay-set=<n>.<p>=<v>` with `--record` to change a setting and capture the outcome.
 - Recorded compressed video **and audio** are **re-emitted on the source's bitstream port** during replay (timestamps rebased to the current clock), so wired recorder nodes keep working and a record-of-replay stores a bit-exact packet copy — no generation loss.
 - Recorded **signal edges** (PCM audio, IQ) are reinjected on replay too, so downstream signal consumers recompute live.
@@ -136,5 +137,5 @@ Notes:
 ## Current limits
 
 - The encode fallback covers RGB24/BGR24/GRAY8/RGBA and full-depth GRAY16/RGB48 (16-bit always lands in lossless FFV1 so astro data is never crushed to 8 bits); NV12/FLOAT32 frames record structured data only.
-- Audio is recorded (passthrough) and plays in the MKVs, but replay does not yet feed audio back into signal edges.
+- Audio recorded only in an MKV (passthrough) comes back as packets on replay, not on signal edges.
 - Replay drives *source* nodes; mid-graph replay boundaries are future work.

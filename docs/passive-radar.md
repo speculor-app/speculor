@@ -14,7 +14,7 @@ KrakenSDR ──iq_ch0 (ref)──┼──────────────�
 static_gps ─────────────────────────────────────────────────────► gps_in (receiver pos)
 ```
 
-For direction finding (bearing, not just range+speed) insert **coherent_calibrator** between the source and the correlator — see [Bearing](#bearing-and-position) below.
+Put **coherent_calibrator** (not drawn) between the source and the correlator: it lines up the KrakenSDR's channels, which start thousands of samples apart, and measures the phases that direction finding (bearing, not just range+speed) needs — see [Calibrating the array](#calibrating-the-array) below.
 
 ## The chain at a glance
 
@@ -24,20 +24,20 @@ For direction finding (bearing, not just range+speed) insert **coherent_calibrat
 | **Range‑Doppler** (`range_doppler`) | The correlator: reference × surveillance → range‑Doppler map + detections | Always — this *is* the radar |
 | **Passive Radar Tracker** (`pr_tracker`) | Turns per‑frame detections into persistent tracks | Following targets rather than watching blips |
 | **Passive Radar Map** (`pr_map`) | Slippy map of geolocated detections | Viewing results on a map |
-| **Coherent Array Calibrator** (`coherent_calibrator`) | Sample/phase‑aligns the array against its noise source | Bearing / beamforming **only** |
+| **Coherent Array Calibrator** (`coherent_calibrator`) | Sample/phase‑aligns the array against its noise source | Always with a KrakenSDR, whose channels start out of step; bearing and beamforming need the phase too |
 
-Detection needs only the source and the correlator. The calibrator is for bearing.
+Detection needs the source, the calibrator and the correlator.
 
-`pr_tracker` sits between the correlator and the map. A raw range‑Doppler detection is a single frame's opinion; the tracker associates detections across frames into tracks that persist through a missed frame or two, and **rejects physically impossible range‑rates before they ever reach association** — a target that would have had to accelerate implausibly between frames is a correlation artifact, not an aircraft. It emits track lifecycle events (appeared, updated, lost), so the Events panel and any downstream automation see the same track history you do.
+`pr_tracker` sits between the correlator and the map. A raw range‑Doppler detection is a single frame's opinion; the tracker associates detections across frames into tracks that persist through up to `max_misses` missed frames (5 by default), and **rejects physically impossible range‑rates before they ever reach association** — a detection faster than `max_rate_mps` (400 m/s by default) is a correlation artifact, not an aircraft. It emits track lifecycle events (appeared, lost), so the Events panel and any downstream automation see the same track history you do.
 
-The correlator also publishes a **detection heartbeat** — noise floor, direct‑path ridge level and reference level — every cycle. When the map is empty, that heartbeat is what tells you whether the chain is starved, swamped by the direct path, or simply looking at quiet sky.
+The correlator also logs a **detection heartbeat** — noise floor, direct‑path ridge level and reference level — every five minutes. When the map is empty, that heartbeat is what tells you whether the chain is starved, swamped by the direct path, or simply looking at quiet sky.
 
 ## The hardware: KrakenSDR
 
 A [KrakenSDR](https://www.krakenrf.com/) is five R820T2 tuners (RTL‑SDR) sharing one 28.8 MHz TCXO, so all five channels are **frequency‑coherent**. It presents as five USB RTL‑SDR devices with serials `1000`–`1004`; Speculor maps **channel k → serial 1000+k**, and **channel 0 (serial 1000) is the reference / control dongle** — it owns the calibration noise source and the bias‑tee GPIO. Wire your reference antenna (pointed at the transmitter) to that SMA port.
 
-- **Frequency‑coherent, not sample‑ or phase‑aligned.** The shared clock keeps all five tuners on frequency, but the USB streams start at different instants (a fixed integer‑sample offset, ~31 000 samples at 2.4 MSPS) and each PLL locks at a random phase. That is fine for detection — the correlator self‑calibrates the range origin from the direct‑path peak, and a constant phase offset rides along on the correlation. It is **not** fine for bearing, which is what the calibrator fixes.
-- **`librtlsdr` at runtime.** KrakenSDR loads `librtlsdr` exactly like the [RTL‑SDR](plugins.md#oss) plugin. If it's missing the device list shows `(no devices found)` — see [troubleshooting.md](troubleshooting.md#rtl-sdr-device-list-shows-no-devices).
+- **Frequency‑coherent, not sample‑ or phase‑aligned.** The shared clock keeps all five tuners on frequency, but the USB streams start at different instants (a fixed integer‑sample offset, ~31 000 samples at 2.4 MSPS) and each PLL locks at a random phase. A constant phase offset is fine for detection: it rides along on the correlation. The sample offset is **not** — the correlator takes its inputs as aligned and searches only `range_bins` samples of delay — and bearing needs both right. The calibrator fixes both.
+- **`librtlsdr` at runtime.** KrakenSDR loads `librtlsdr` exactly like the [RTL‑SDR](plugins.md#oss) plugin. On Windows `rtlsdr.dll` comes with the bundle; on Linux you install the library. If it's missing the log says `KrakenSDR: rtlsdr library not available` and no samples come out — see [troubleshooting.md](troubleshooting.md#rtl-sdr-device-list-shows-no-devices).
 - **Power and USB.** Five channels at 2.4 MSPS is ~24 MB/s over the unit's internal USB 2.0 hub. It needs a solid **5 V / 2.4 A+** supply; under‑power or a weak hub drops samples. If you see overflow errors, lower `sample_rate`.
 - **Dithering off, one universal gain.** Leave `dithering` off — with it on, each tuner's phase drifts independently and the array decorrelates. All tuning/gain parameters apply identically to all five tuners.
 
@@ -52,12 +52,12 @@ Point the reference antenna at the transmitter; point the surveillance antenna(s
 
 ## Building the pipeline
 
-The fastest start is the two ready‑made projects that ship with the plugin's `hardware_test/` kit (and `KRAKEN_HARDWARE_TEST.md`, a first‑contact checklist):
+Build it in two steps:
 
-1. **`KrakenChannelCheck.speculor`** — KrakenSDR → five spectrum views. Confirms the device is detected, all five channels stream, and the noise source really is on channel 0. Run this first on any new install.
-2. **`KrakenPassiveRadar.speculor`** — ch0 reference + ch1 surveillance → `range_doppler` → map + detections, pre‑tuned for an FM illuminator (300 ms CPI, decimation 8 ≈ 1 km range bins, ECA taps 8).
+1. **Channel check** — KrakenSDR → five spectrum views. Confirms the device is detected, all five channels stream, and the noise source really is on channel 0. Run this first on any new install.
+2. **Passive radar** — ch0 reference + ch1 surveillance → `coherent_calibrator` → `range_doppler` → map + detections. For an FM illuminator start from a 300 ms CPI, decimation 8 (≈ 1 km range bins) and 8 ECA taps.
 
-Build it by hand as: `kraken_sdr` → wire `iq_ch0` to the correlator's `iq_ref` and `iq_ch1` to `iq_surv_0` → `range_doppler` → bind a **Video** gadget to `rd_map` and a **Passive Radar Map** to `detections`. Both `range_doppler` and `pr_map` render to a **frame** port — bind a Video gadget to see it; an Image Sink discards frames.
+Build the second as: `kraken_sdr` → `coherent_calibrator`, wired as in [Calibrating the array](#calibrating-the-array) → wire `iq_out_0` to the correlator's `iq_ref` and `iq_out_1` to `iq_surv_0` → `range_doppler` → bind a **Video** gadget to `rd_map` and a **Passive Radar Map** to `detections`. Both `range_doppler` and `pr_map` render to a **frame** port — bind a Video gadget to see it; an Image Sink discards frames.
 
 ## Tuning the correlator
 
@@ -68,13 +68,13 @@ Build it by hand as: `kraken_sdr` → wire `iq_ch0` to the correlator's `iq_ref`
 | `cpi_ms` | Coherent processing interval | Longer → finer Doppler (≈ 1/CPI), more work per map |
 | `decimation` | Boxcar decimate before correlation | The **main cost lever** — match it to the illuminator's bandwidth |
 | `range_bins` | Bistatic range extent (delay samples) | One bin = `c / (sample_rate / decimation)` metres |
-| `doppler_bins` | Doppler FFT length | Unambiguous Doppler = ±`sample_rate / (2·batch_len)` |
+| `doppler_bins` | Doppler FFT length | Unambiguous Doppler = ±`(sample_rate / decimation) / (2·batch_len)` |
 | `clutter_mode` | Direct‑path removal | Leave on **ECA** (below) |
 | `eca_taps` | Reference delays ECA cancels | **Sets the minimum detectable range** (below) |
 | `threshold_db` | Detection threshold over noise floor | Raise if the map is speckly, lower to reach fainter targets |
 | `doppler_guard_bins` | Reject cells near zero Doppler | Discards static clutter; genuine 0‑Doppler targets are on the baseline anyway |
 
-**Cost** ≈ `range_bins × doppler_bins × batch_len` complex MACs per map — the dominant expense of the chain. `decimation` divides it directly, so decimate to the illuminator's real bandwidth.
+**Cost** ≈ `doppler_bins × N log N` per map and surveillance channel, with `N ≈ batch_len + range_bins` — the dominant expense of the chain. `decimation` divides `batch_len` directly, so decimate to the illuminator's real bandwidth.
 
 ### Clutter cancellation decides whether you see anything
 
@@ -94,18 +94,18 @@ Set `eca_taps` to cover the clutter extent and no further. At 2.4 MSPS undecimat
 
 Range alone puts a target on an **ellipse** with the transmitter and receiver at the foci — you need bearing to collapse that to a point.
 
-- **Bearing needs ≥ 2 surveillance channels** (`surv_channels`). With one, the correlator emits range/Doppler only and the bearing/position columns are `NaN` with `has_fix = 0`. With two or more, the per‑channel complex CAF at a detected cell is treated as an **array snapshot** and a Bartlett estimator recovers `bearing_deg`.
-- **Array geometry must match reality.** `array_type` is `UCA` (default, unambiguous over 360°) or `ULA` (front/back ambiguous, blind at endfire — it reports both twins rather than guessing). `array_radius_m` is the circle **radius**, not element spacing. Most important, **`array_elements`**:
+- **Bearing needs ≥ 2 surveillance channels** (`surv_channels`). With one, the correlator emits range/Doppler only: the bearing columns and `distance_km` are `NaN`, `latitude`/`longitude` are 0 and `has_fix = 0`. With two or more, the per‑channel complex CAF at a detected cell is treated as an **array snapshot** and a Bartlett estimator recovers `bearing_deg`.
+- **Array geometry must match reality.** `array_type` is `UCA` (default, unambiguous over 360°) or `ULA` (front/back ambiguous, blind at endfire — `bearing_deg` is one of the two mirrored bearings, and nothing says which). `array_radius_m` is the circle **radius**, not element spacing. Most important, **`array_elements`**:
   - `0` — the surveillance channels *are* the whole ring, evenly spread over 360°.
   - `N` — a stock KrakenSDR circle where ch0 is the reference *inside* the ring; with 5 antennas the four surveillance channels sit at 72/144/216/288°, not 90/180/270/360°.
 
   Getting the ring wrong dominates the error budget — on a 5‑element KrakenSDR, `array_elements=5` measured 0° bearing error where `array_elements=0` measured 45°. Correcting only the radius makes it *more confident and still wrong*, so set the ring first.
 - **Positions.** Give `tx_latitude`/`tx_longitude` (the illuminator) or no position can be solved. Receiver position comes from `rx_latitude`/`rx_longitude`, or wire the `gps_in` input ([`static_gps`](plugins.md#misc-sources) for a fixed mast, `gps_source` for a mobile one). For airborne targets set `target_height_m` — the solved range is a *slant* range while the bearing is a *ground* azimuth, and assuming ground level puts a 10 km‑high target kilometres off.
-- **The reported uncertainty is deliberately pessimistic.** `bearing_sigma_deg` combines the noise‑only bound with a `bearing_bias_floor_deg` (default 5°) for multipath, coupling and residual calibration — real errors that don't shrink with SNR. Expect 5–8°, which at 20 km is 1.7–3.5 km of cross‑range smear. **This is a track source, not a position fix — draw the wedge, not a dot.**
+- **The reported uncertainty is deliberately pessimistic.** `bearing_sigma_deg` combines the noise‑only bound with a `bearing_bias_floor_deg` (default 5°) for multipath, coupling and residual calibration — real errors that don't shrink with SNR. Expect 5–8°, which at 20 km is 1.7–2.8 km of cross‑range smear. **This is a track source, not a position fix — draw the wedge, not a dot.**
 
-## Calibrating the array (for bearing)
+## Calibrating the array
 
-Bearing needs the *relative phase between channels* to be known, which the shared clock does **not** give you. Insert **coherent_calibrator** between `kraken_sdr` and `range_doppler`:
+The correlator needs its channels aligned to the sample, and bearing needs the *relative phase between channels* to be known; the shared clock gives you **neither**. Insert **coherent_calibrator** between `kraken_sdr` and `range_doppler`, with all five channels wired, however many antennas you have:
 
 ```
 kraken_sdr ──iq_ch0..4──► coherent_calibrator ──iq_out_0..4──► range_doppler
@@ -118,7 +118,7 @@ It toggles the array's onboard **noise source** — a common tone into all chann
 - **`control_out` must be wired to the source as an `is_control` edge**, or calibration can never start (the plugin says so). This is how it drives `noise_source`.
 - **Bind a Data gadget to `cal_status`** — one row per channel with `delay_samples`, `gain_db`, `phase_deg`, `quality`, `locked`. This is how you see whether calibration actually locked; it's the first thing to check if bearing misbehaves.
 
-The default `max_delay` (65536) already exceeds a KrakenSDR's ~31 000‑sample startup skew — don't trim it below the skew or the delay is never found. Retunes and ring overflows force a recalibration automatically. You do **not** need the calibrator for plain detection; the correlator self‑calibrates the range origin.
+The default `max_delay` (65536) already exceeds a KrakenSDR's ~31 000‑sample startup skew — don't trim it below the skew or the delay is never found. A retune forces a recalibration automatically; after a ring overflow the channels are lined up again from the drop counts, normally without a new burst.
 
 ## The map
 
@@ -139,11 +139,11 @@ Reference remodulation (decode DAB, re‑synthesise a clean reference) is the li
 
 Experimental, and honest about it:
 
-- **CPU only** — the correlation is a natural GPU candidate but runs on the CPU today.
+- **Correlation on the CPU** — it is a natural GPU candidate but runs on the CPU today; only the maps are drawn on the GPU.
 - **Integer sample calibration only** — no fractional‑delay correction (matters for full‑span wideband use, not for bearing at broadcast bandwidths).
 - **Global‑median thresholding**, not 2D CA‑CFAR — a locally varying clutter residue is thresholded globally.
 - **Bearing is not yet proven in‑pipeline against synthetic data** (identical simulated channels carry zero inter‑element phase); the DSP cores are unit‑validated and the chain has run against a real mast‑mounted KrakenSDR on DAB, with channels streaming, calibration locking, and maps and detections flowing.
 
 ## Licensing
 
-The **KrakenSDR** source is open source (Apache‑2.0, developed in [speculor-plugins-oss](https://github.com/speculor-app/speculor-plugins-oss)) and, like RTL‑SDR, loads `librtlsdr` (LGPL‑2.1+) at runtime. The correlator, calibrator and map ship in the closed passive‑radar archive. Both archives extract into `plugins/passive-radar/`. See the [plugin catalog](plugins.md#passive-radar).
+The **KrakenSDR** source is open source (Apache‑2.0, developed in [speculor-plugins-oss](https://github.com/speculor-app/speculor-plugins-oss)) and, like RTL‑SDR, loads `librtlsdr` (GPL‑2.0+) at runtime. The correlator, calibrator, tracker and map are closed source. The whole chain ships in one passive‑radar archive, which extracts into `plugins/passive-radar/`. See the [plugin catalog](plugins.md#passive-radar).
