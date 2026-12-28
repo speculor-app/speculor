@@ -4,7 +4,7 @@ UI reference for `speculor_app`. For first-pipeline orientation, see [getting-st
 
 ## Three views
 
-The main window has three top-level views, switched via the toolbar, the Windows menu or `Ctrl+1` / `Ctrl+2` / `Ctrl+3`. In 0.33.0 and earlier these three shortcuts do nothing, so use the toolbar or the menu there:
+The main window has three top-level views, switched via the toolbar, the Windows menu or `Ctrl+1` / `Ctrl+2` / `Ctrl+3` (in 0.33.0 and earlier, the three shortcuts do nothing):
 
 - **Pipeline Configuration** — node-graph editor (built on QtNodes). Drag plugins from the Modules dock onto the canvas, connect ports, edit parameters in Node Properties.
 - **Visualization** — gadget canvas (free-form layout of video, plot, indicator, control, and utility widgets). Multiple named layouts per project; presentation mode (F11) hides handles.
