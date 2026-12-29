@@ -62,7 +62,7 @@ A machine activated with a typed key before accounts arrived keeps running on it
 
 ## A machine with no internet
 
-Personal licences and above can license a machine that never reaches the internet — an
+A Personal, Pro or node licence can license a machine that never reaches the internet — an
 edge box, a closed site — by hand, from any device that has internet:
 
 1. On the machine: **Sign in to Speculor → This machine has no internet… → Save the
