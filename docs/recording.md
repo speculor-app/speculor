@@ -27,7 +27,7 @@ The mode decides the replay backend automatically: opening a **Sources** recordi
 | File | Content |
 |------|---------|
 | `session.json` | Manifest: capture mode, session span, clock anchor, channel inventory, per-part time origins, gap windows, and `streams`, the stream each node carries (see below). Written when recording starts and rewritten as each part closes, so it always lists the finished parts; `complete` turns `true` at a clean stop. |
-| `node-<id>[-partN].mkv` | A recorded node's video (data sources in Sources mode; every frame-producing node in Full mode). Compressed sources (RTSP/file) are stored **without re-encoding** (bitstream passthrough, ~0 CPU); sources with no compressed stream (USB/synthetic/astro) are encoded recorder-side (HEVC or H.264 when a hardware encoder is available, lossless FFV1 otherwise). Audio is muxed alongside when the source carries it. |
+| `node-<id>[-partN].mkv` | A recorded node's video (data sources in Sources mode; every frame-producing node in Full mode). Compressed sources (RTSP/file) are stored **without re-encoding** (bitstream passthrough, ~0 CPU); sources with no compressed stream (USB/synthetic/astro) are encoded recorder-side (HEVC or H.264 when a hardware encoder is available, lossless FFV1 otherwise, and always for 16-bit frames and frames of 128 pixels or fewer to a side). Audio is muxed alongside when the source carries it. |
 | `traffic[-partN].mcap` | Structured traffic, one topic per node/port (`/nodes/3/ports/0/table`, `/nodes/5/params`, `/health`, `/gaps`, `/events`, …) — data-source ports only in Sources mode, every port in Full mode. Standard [MCAP](https://mcap.dev) — opens in Foxglove or the `mcap` CLI. Table schemas are embedded, so files are self-describing. Every datum keeps the time and sequence number it carried: a table in its header, a scalar, record or control message as `{"timestamp_ns": …, "frame_number": …, "data": <its JSON>}` on a channel marked `speculor.stamped`. |
 | `events.json` | Event summary written at stop: logical count + a downsampled timeline. Lets the Recordings browser preview events without opening the mcap. |
 | `poster.jpg` | A cover image for the session, shown on the Recordings card: a frame from the run, or the dashboard if it was on screen during it (absent when neither gave a picture). |
@@ -37,11 +37,11 @@ The mode decides the replay backend automatically: opening a **Sources** recordi
 
 A device with no pipeline, such as a phone, names its channels for the stream they carry (`/nodes/imu/ports/0/table`) rather than a node id. `streams` in `session.json` maps node ids to those names (`{"7": "imu"}`), taken from the parameter each node's plugin marks as its stream binding, such as a DDS Subscribe node's Remote Node ID. Replay uses it to put each named channel on its node. A session without the field is matched through the DDS Subscribe nodes in `graph.speculor`.
 
-Long recordings **segment automatically**: video parts roll (keyframe-aligned) at the video part size (default 1024 MB) and MCAP parts at the data part size (default 512 MB). Each recorder's memory (video, structured traffic) is bounded by the memory spool (default 64 MB). All budgets live in **Preferences → Recording**, and `speculor_cli` reads the same settings — see [cli.md](cli.md#recording-storage-budgets).
+Long recordings **segment automatically**: video parts roll (keyframe-aligned) at the video part size (default 1024 MB) and MCAP parts at the data part size (default 512 MB). A video part also ends where the frames of a source encoded by the recorder change format or size. A node that crops to another size all the time begins one only when a frame is larger than the part's; a smaller one is scaled up to it. Each recorder's memory (video, structured traffic) is bounded by the memory spool (default 64 MB). All budgets live in **Preferences → Recording**, and `speculor_cli` reads the same settings — see [cli.md](cli.md#recording-storage-budgets).
 
 ### When the recorder cannot keep up
 
-Recording never stalls the pipeline: if the spool fills or free space falls below the floor, data is dropped rather than held. Data is lost too when a file cannot be opened or written, and when the raw-image encoder cannot take a frame: its queue is full, or the source changed pixel format mid-run. What matters then is that the recording **says so**, because a session missing data is a different object from a complete one and the two must never look alike.
+Recording never stalls the pipeline: if the spool fills or free space falls below the floor, data is dropped rather than held. Data is lost too when a file cannot be opened or written, and when the raw-image encoder cannot take a frame because its queue is full. Recording goes on by itself once there is room again; a file that could not be opened is tried again every few seconds. What matters then is that the recording **says so**, because a session missing data is a different object from a complete one and the two must never look alike.
 
 Loss is recorded in three places at once:
 
@@ -51,7 +51,7 @@ Loss is recorded in three places at once:
 
 Sessions recorded before manifest schema `/4` carry no `traffic` object. Those report loss as **unknown**, never as clean — an older recording cannot vouch for traffic it never accounted for.
 
-If a recording does drop, the first thing to check is **Preferences → Recording → data compression**. The writer is a single thread, and a codec it cannot sustain is the usual cause; the default (zstd) is chosen for throughput first.
+If a recording does drop, the first thing to check is **Preferences → Recording → data compression**. The writer is a single thread, and a codec it cannot sustain is the usual cause; the default (zstd) is chosen for throughput first. If it is the video of a source encoded by the recorder, look whether its `node-<id>.mkv` is FFV1: without a hardware encoder, a camera of 4 MP or more at 30 frames a second can be too much for it.
 
 Crash tolerance: a crash, kill or power loss loses at most the part that was being written. The manifest is kept current as each part closes, so an interrupted session still opens, with every finished part, and its `session.json` says `"complete": false`. A traffic part cut short is read as far as it was written, and one that cannot be opened at all is skipped with a warning rather than failing the session. Within an open MCAP part, the writer flushes every 2 s.
 
@@ -128,7 +128,7 @@ Notes:
 
 `speculor_cli --export=<session-dir> [--export-from=<sec> --export-to=<sec> --export-out=<dir>]` extracts a segment to standard files:
 
-- **Video** is remuxed (no re-encode) to MP4 (H.264/HEVC) or MKV (FFV1/MJPEG). Without re-encoding it can only start on a keyframe, so it starts at the last keyframe at or before `--export-from`: the clip covers the whole range and may begin a little earlier.
+- **Video** is remuxed (no re-encode) to MP4 (H.264/HEVC) or MKV (FFV1/MJPEG), one file per camera. Where its codec changed during the recording, or the format or size of its FFV1 pictures, it goes on in a further file (`node-7.mkv`, `node-7-part1.mkv`). Without re-encoding it can only start on a keyframe, so it starts at the last keyframe at or before `--export-from`: the clip covers the whole range and may begin a little earlier.
 - **Tables** go to CSV: `log_utc_ns,timestamp_ns,frame_number,record_index`, then a column per field of the recorded schema.
 - **Everything else** goes to JSONL, one line per message: `log_utc_ns`, then the datum's own `timestamp_ns` and `frame_number` (absent in sessions recorded before they were kept), then `data`.
 

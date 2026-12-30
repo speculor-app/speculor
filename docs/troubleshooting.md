@@ -27,9 +27,9 @@ The RTL-SDR plugin loads the `rtlsdr` library at runtime. If it's missing, the d
 
 The airspace polygon and airport marker layers are optional reference data. Without them the plugin runs normally — aircraft, trails, filters, MLAT indicators and tooltips all work — and those two layers simply render empty.
 
-### The app does not start: `vulkan-1.dll` or `libvulkan.so.1` is missing
+### No GPU is found: `vulkan-1.dll` or `libvulkan.so.1` is missing
 
-Most GPU plugins fall back to the CPU where no GPU can run them, but the Vulkan loader library must be installed for the app to start at all. The archives do not carry it.
+`speculor_app` and `speculor_cli` start without the Vulkan loader library, but then no GPU is used: most GPU plugins fall back to the CPU, and those that need a GPU do not run. The archives do not carry the loader. Versions up to 0.33.0 do not start without it.
 
 - **Windows** — it comes with the graphics driver: install the current one from NVIDIA, AMD or Intel. On a machine without a GPU, such as a virtual machine, install the [Vulkan Runtime](https://vulkan.lunarg.com/sdk/home).
 - **Linux** — `apt install libvulkan1` (or your distro's equivalent).
@@ -89,11 +89,11 @@ Tune all of these under **Edit → Preferences… → Reliability**. See [prefer
 
 A node disabled by the watchdog runs again when the pipeline is next started: press Stop, then Play.
 
-### `crash_guard` stack traces show raw addresses
+### `crash_guard` stack traces show no function names
 
 The engine wraps each plugin's `process()` call in an SEH (Windows) / signal-handler (POSIX) guard that catches crashes and prints up to 32 frames. The output format is `module!function+0xOFF [file:line]` on Windows and `module(function+0xOFF) [address]` on Linux.
 
-Release builds ship without debug info, so frames show raw addresses. Capture the full log — it names the module of every frame — and include it with your report; the frames are resolved to `module!function [file:line]` against the matching release build's symbols.
+Release builds ship without debug info, so a frame in Speculor's own code shows only its module and the offset in it, such as `speculor_core+0x1A2B3`. Capture the full log and include it with your report; the frames are resolved to `module!function [file:line]` against the matching release build's symbols.
 
 ### Shutdown hangs past a few seconds
 

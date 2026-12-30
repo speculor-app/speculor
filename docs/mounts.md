@@ -81,9 +81,9 @@ The camera's field of view matters: set `cam_h_fov` and `cam_v_fov` on the direc
 
 `mode` selects where the aim point comes from:
 
-- **Off** — no commands emitted. A mount that is already moving goes on with the last command it got, so stop it with the driver's **STOP**.
+- **Off** — stops the mount, then leaves it to its own controls.
 - **Manual Geo** — a fixed `target_lat` / `target_lon` / `target_alt`.
-- **Track Input** — a track from `tracks_in`, chosen by `selection`: Nearest, Highest Confidence, or Manual ID.
+- **Track Input** — a track from `tracks_in`, chosen by `selection`: Nearest, Highest Confidence, or Manual ID. With Manual ID the target is the one chosen last, typed into `target_ident` or picked on an overlay.
 - **Manual Az/El** — point-and-shoot at a fixed `target_az` / `target_el`.
 
 Cues arrive late. ADS-B in particular is seconds behind reality, so the director **extrapolates the target's position to now** (`extrapolate`, on by default) and adds `lead_time` on top to account for the mount's own slew delay. It also counts pipeline latency in the estimate. `max_fix_age` (30 s by default) discards a cue that has gone stale; `target_hold` (another 30 s) keeps following the target's extrapolated position after that, so an ADS-B dropout doesn't abandon the target.

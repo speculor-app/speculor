@@ -38,15 +38,15 @@ Experimental, and gated to a **Personal** licence or higher in their entirety, `
 |--------|---------|-------------|
 | `--record[=<dir>]` | off | Record the whole pipeline to a session folder under `<dir>/<timestamp>/`. Destination: `<dir>` if given, else the folder set in Preferences → Recording, else `recordings/session` relative to the working directory. Captures compressed video per source node, plus tables/scalars/records/control/signals/parameter writes/events/health as structured traffic. Long runs segment automatically; if the disk can't keep up, the loss window is recorded as a gap rather than stalling the pipeline. |
 | `--record-frames=all` | (preference) | With `--record`: capture **every** node's frame outputs (intermediate stages), not just sources. Forces Preferences → Recording → Capture mode = **Full** for this run. |
-| `--record-standby=<sec>` | (preference) | Pre-record standby (implies `--record`): the last `<sec>` seconds ring in RAM and nothing hits disk until the incident trigger fires — then past + live are recorded. An untriggered session is discarded on stop. Overrides the configured pre-roll window; with one set in Preferences → Recording, a plain `--record` waits for the trigger too. |
-| `--record-trigger-after=<s>` | — | Fire the incident trigger `<s>` seconds into the run. |
+| `--record-standby=<sec>` | (preference) | Pre-record standby (implies `--record`): the last `<sec>` seconds ring in RAM and nothing hits disk until the incident trigger fires — then past + live are recorded. An untriggered session is discarded on stop. Overrides the pre-roll window set in Preferences → Recording, which a headless run uses only with `--record-trigger-after`: a plain `--record` records from the start. |
+| `--record-trigger-after=<s>` | — | Fire the incident trigger `<s>` seconds into the run, for `--record-standby` or the pre-roll set in Preferences → Recording. |
 | `--mark=<sec>[-<sec>]:<label>[@<lat>,<lon>]` | — | With `--record`: inject a manual **event** at `<sec>` into the run (a `<start>-<end>` range makes an interval); repeatable. An optional `@<lat>,<lon>` suffix attaches a geo point. |
 | `--replay=<session-dir>` | — | **Reinjection replay**: rebuild the pipeline from the session's embedded graph and *run* it, with the recorded source nodes replay-driven — their plugins never start; the engine feeds them decoded video plus recorded data at recorded pace, and everything downstream recomputes live. No project argument (an optional positional arg is the plugin dir). The run stops when the recording ends, and no layout streams unless `--stream-only` names it. Interoperability extensions (SAPIENT/DDS) are disabled so a replayed incident can't re-publish to live peers. Combine with `--record` to capture the recomputed run. |
 | `--replay-speed=<x>` | `1.0` | Replay pacing multiplier for `--replay` (0.05–50; e.g. `4` replays a 20 s session in 5 s). |
 | `--replay-set=<n>.<p>=<v>` | — | With `--replay`: override node `<n>`'s parameter `<p>` to `<v>` before the run starts (repeatable, applied after the session's saved params). The what-if knob — same recorded input, new settings. |
 | `--replay-dump=<session-dir>` | — | Open a recorded session read-only, print its channels plus sampled values across the timeline, then exit. No project or plugins needed. |
-| `--export=<session-dir>` | — | Extract a session segment to standard files and exit: video **remuxed without re-encode** to MP4 (H.264/HEVC) or MKV (other codecs), tables to CSV, everything else to JSONL. Range: `--export-from=<sec>` / `--export-to=<sec>`; output dir: `--export-out=<dir>` (default `<session-dir>/export`). No project or plugins needed. |
-| `--verify=<session>` | — | Check a sealed session, given as its folder or its `.spcsession` bundle, against the seal made when it was recorded: every file's hash, the signature, the kind of key that signed, the timestamp and the signer. Prints every finding and exits with a code of its own (see [Exit codes](#exit-codes)). No project, plugins or licence needed. |
+| `--export=<session-dir>` | — | Extract a session segment to standard files and exit: video **remuxed without re-encode** to MP4 (H.264/HEVC) or MKV (other codecs), one file per camera and a further one from where its codec, or the format or size of its FFV1 pictures, changed (`node-7.mkv`, `node-7-part1.mkv`), tables to CSV, everything else to JSONL. Range: `--export-from=<sec>` / `--export-to=<sec>`; output dir: `--export-out=<dir>` (default `<session-dir>/export`). No project or plugins needed. |
+| `--verify=<session>` | — | Check a sealed session, given as its folder or its `.spcsession` bundle, against the seal made when it was recorded: every file's hash, the signature, the kind of key that signed, the timestamp and the signer. Prints every finding and exits with a code of its own (see [Exit codes](#exit-codes)). No plugins or licence needed, and it takes no project path. |
 | `--online` | off | With `--verify`: also ask Speculor whether the signing key is still endorsed. |
 
 Example:
@@ -73,8 +73,8 @@ Record a run, then re-run the recording at 4× with one parameter changed and ca
 |---------------|--------------------|
 | Preferences → **Reliability** | Watchdog: hang timeouts, auto-restart, max restarts, restart cooldown, poll interval. |
 | Preferences → **Performance** | Frame pool size and budget, GPU pipeline depth, GPU submit diagnostics. |
-| Preferences → **GPU** | Preferred device (index / UUID), disabled Vulkan loader layers, validation layers, GPU video decoding, submit fusing. A node assigned to a named GPU profile runs on the preferred device. |
-| Preferences → **Recording** | Destination folder, capture mode, pre-roll, part / spool / min-free / budget sizes, data compression, raw codec. |
+| Preferences → **GPU** | Preferred device (index / UUID), disabled Vulkan loader layers, validation layers, GPU video decoding, submit fusing. A node assigned to a named GPU profile runs on that profile's device. |
+| Preferences → **Recording** | Destination folder, capture mode, pre-roll (with `--record-trigger-after`), part / spool / min-free / budget sizes, data compression, raw codec. |
 | Preferences → **Logging** | Log archive retention, live-file size cap, repeat suppression. |
 | Preferences → **Time Sync** | Clock source, NTP server, manual offset, estimated-error floor. |
 | Preferences → **Extensions** | SAPIENT and DDS configuration. |
@@ -98,7 +98,7 @@ Stream config (port / JPEG quality / max FPS / output resolution / enabled) live
 
 Multiple layouts can stream simultaneously, each on its own port. If a port is already in use the streamer for that layout logs the error and the engine continues running the rest of the project.
 
-On Linux, headless rendering uses Qt's **offscreen QPA platform** (unless `QT_QPA_PLATFORM` names another one) — no display server, no window manager, so streaming works over SSH and in containers. On Windows it uses the normal platform and shows no window. The release archive ships everything the offscreen platform needs alongside the binary, except the graphics driver's libraries and the Vulkan loader, which come from the host.
+On Linux, headless rendering uses Qt's **offscreen QPA platform** (unless `QT_QPA_PLATFORM` names another one) — no display server, no window manager, so streaming works over SSH and in containers. On Windows it uses the normal platform and shows no window. The release archive ships everything the offscreen platform needs alongside the binary, except the graphics driver's libraries, which come from the host.
 
 ## Exit codes
 
