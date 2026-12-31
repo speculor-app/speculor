@@ -46,7 +46,7 @@ Stored as a `QSettings::beginWriteArray("preferences/gpu/profiles")`:
 |-----|------|---------|-------------|
 | `preferences/ui/scale_factor` | double | `1.0` | UI scale. Discrete presets: `0.75`, `1.0`, `1.25`, `1.50`, `1.75`, `2.0`. Multiplies Qt's per-monitor DPI scaling. **Restart required** — applied via `qputenv("QT_SCALE_FACTOR", …)` before `QApplication` construction. |
 | `preferences/ui/zoom_fit_on_open` | bool | `true` | If true, every project open zooms / pans the Pipeline view so all nodes fit (same as the ⛶ button). Applies immediately, no restart. |
-| `preferences/ui/node_stats_interval_ms` | int | `1000` | Refresh period for the per-node stats badge (FPS / latency / drops / health) under each pipeline node. Combo presets: Off / 500 ms / 1 s / 2 s / 5 s (`0` = badges hidden, timer stopped). The engine's own measurement window is unaffected — only the UI poll cadence. Applies immediately, no restart. |
+| `preferences/ui/node_stats_interval_ms` | int | `1000` | How often the nodes' figures (FPS / latency / drops / health) are refreshed: the badge under each pipeline node, Node Properties and the Preview panel's metrics. Combo presets: Off / 500 ms / 1 s / 2 s / 5 s (`0` = none are shown). The engine's own measurement window is unaffected — only the UI poll cadence. Applies immediately, no restart. |
 | `preferences/visualization/renderer` | QString | `automatic` | How the visualization canvas draws: `automatic`, `vulkan`, `d3d11` (Windows only), `opengl` or `software`. Automatic uses Direct3D 11 on Windows and OpenGL elsewhere, and the software renderer when that does not start. **Restart required.** |
 | `preferences/visualization/frame_rate` | QString | `automatic` | How often the visualization canvas may draw: `automatic`, `display` (the display's rate) or `30` (30 fps). Automatic draws at the display's rate on a computer with a discrete GPU and at 30 fps otherwise. Applies immediately, no restart. |
 
@@ -100,12 +100,12 @@ The recording & replay feature set is **experimental** and requires a **Personal
 |-----|------|---------|-------------|
 | `recording/directory` | QString | empty | Session folder. Empty = `Documents/Speculor/recordings` (`speculor_cli`: `recordings/session` in its working directory). |
 | `recording/mode` | int | `0` | Capture mode: `0` Sources (only data-source nodes — leanest, replays by reinjection), `1` Full (every node — scrubs faithfully, much larger). |
-| `recording/preroll_seconds` | int | `0` | Pre-record ring. `0` = off; `> 0` arms a standby ring at Play, and the **● Record** button becomes the incident trigger. |
-| `recording/raw_codec` | QString | `auto` | Encode used for sources with no compressed stream (USB / synthetic / astro): `auto` (HEVC, then H.264, then FFV1), `h264`, `hevc`, or `ffv1` (lossless). HEVC and H.264 need a hardware encoder; without one, and for every 16-bit source, FFV1 is used. |
+| `recording/preroll_seconds` | int | `0` | Pre-record ring. `0` = off; `> 0` arms a standby ring at Play, and the **● Record** button becomes the incident trigger. `speculor_cli` arms it only with `--record-trigger-after`. |
+| `recording/raw_codec` | QString | `auto` | Encode used for sources with no compressed stream (USB / synthetic / astro): `auto` (HEVC, then H.264, then FFV1), `h264`, `hevc`, or `ffv1` (lossless). HEVC and H.264 need a hardware encoder; without one, and for 16-bit frames and frames of 128 pixels or fewer to a side, FFV1 is used. |
 | `recording/part_mb` | int | `1024` | Video part roll size — long recordings segment at this size, keyframe-aligned. |
 | `recording/mcap_part_mb` | int | `512` | Structured-traffic part roll size. |
-| `recording/spool_mb` | int | `64` | Per-recorder RAM spool cap. Bounds recorder memory; overflow is recorded as a gap. |
-| `recording/min_free_mb` | int | `2048` | Pause recording when free disk space falls below this. |
+| `recording/spool_mb` | int | `64` | Per-recorder RAM spool cap; overflow is recorded as a gap. The raw frames of each source encoded by the recorder wait for the encoder beside it, as many as it would hold and at least 8, and twice as many while the encoder opens. |
+| `recording/min_free_mb` | int | `2048` | Pause recording when free disk space falls below this. It goes on once there is room again. |
 | `recording/budget_mb` | int | `0` | Video budget for a session. `0` = unlimited; otherwise the oldest finished video parts are ring-deleted. Structured data is never deleted. |
 | `recording/mcap_codec` | QString | `zstd` | Compression for `traffic.mcap`: `zstd`, `lz4`, or `none`. |
 | `recording/mcap_level` | QString | `default` | Compression level: `fastest`, `fast`, `default`, `slow`, `slowest`. |
@@ -140,7 +140,7 @@ Below the required tier a page is visible but disabled.
 
 ## Apply model
 
-- **GPU / Interface** → app restart required. The dialog offers **Restart Now** / **Later** / **Cancel** when one of these is changed. The exceptions: submit fusing (`coalesce_submits`) applies at the next pipeline start; zoom-fit, the node stats refresh and the canvas frame rate apply immediately.
+- **GPU / Interface** → app restart required. The dialog offers **Restart Now** / **Later** / **Cancel** when one of these is changed; **Restart Now** closes the app as Exit does, with the question about unsaved changes, and starts it again. The exceptions: submit fusing (`coalesce_submits`) applies at the next pipeline start; zoom-fit, the node stats refresh and the canvas frame rate apply immediately.
 - **Reliability / Performance / Extensions** → applied at the next pipeline start. If the pipeline is currently running, Stop and Start to pick up new values. The exit grace period is read when the app closes.
 - **Recording** → applied at the next recording; the pre-record ring at the next pipeline start.
 - **Logging** → applied immediately. Retention re-runs against the open log; a lowered size cap takes effect on the next line written.

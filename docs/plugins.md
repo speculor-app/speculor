@@ -213,9 +213,9 @@ the QHYCCD library that SDK installs.
 | **Field Derotate** | Astro/Filters | Removes the field rotation an alt-azimuth mount introduces, so consecutive frames share one orientation and can be stacked. Driven by the mount's own pointing |
 | **Live Stack** | Astro/Filters | Integrates frames into a running mean, registering each against the first, so faint detail rises out of the noise as the stack deepens |
 | **Astro Stretch** | Astro/Filters | Makes a linear frame visible: takes the black point from the frame's own background and applies a non-linear stretch, so faint detail comes up without the stars blowing out |
-| **Frame Writer** | Astro/Output | Writes frames as FITS, 32-bit TIFF or 16-bit PNG with the capture metadata in the header — full precision out, without a video codec |
+| **Frame Writer** | Astro/Output | Writes frames as FITS, 32-bit TIFF or 16-bit PNG with the capture metadata in the header — full precision out, without a video codec. To save each time a live stack deepens, wire Live Stack's **Frames Stacked** to its input of the same name |
 | **Master Frame Builder** | Astro/Calibration | Stacks N calibration frames into a master dark / bias / flat and writes it to disk (FITS or 32-bit TIFF). Passes frames through so it can sit inline in a capture graph |
-| **Frame Calibrator** | Astro/Calibration | Applies master dark / bias / flat to each light frame, matching the master to the light's exposure / gain / offset / read-mode / binning / temperature. Operates on raw Bayer (preserves the mosaic) |
+| **Frame Calibrator** | Astro/Calibration | Applies master dark / bias / flat to each light frame, matching the master to the light's exposure / gain / offset / read-mode / binning / temperature. A master that does not match is left out, and the log says so. Operates on raw Bayer (preserves the mosaic) |
 
 ## motion-analysis
 
@@ -270,7 +270,7 @@ ONNX Runtime ships in this bundle: with DirectML on Windows, for the CPU on Linu
 
 ## output
 
-Video Recorder and Merged Recorder encode H.264 and H.265 in hardware only: NVENC, or on Linux VAAPI, V4L2 M2M or Rockchip MPP. Without such an encoder they can still write lossless FFV1 on the CPU.
+Video Recorder and Merged Recorder encode H.264 and H.265 in hardware only: NVENC, Media Foundation on a Windows PC without NVIDIA, or on Linux VAAPI, V4L2 M2M or Rockchip MPP. Without such an encoder they can still write lossless FFV1 on the CPU.
 
 | Plugin | Category | What it does |
 |--------|----------|--------------|
@@ -279,7 +279,7 @@ Video Recorder and Merged Recorder encode H.264 and H.265 in hardware only: NVEN
 | **Merged Recorder** | Output/Recording | Records synchronized video and data to paired `.mp4` and `.json` files |
 | **I/Q Recorder** | Output/Recording | Records a raw I/Q signal stream to an interleaved `.cs16`/`.cs8` file with a JSON sidecar (sample rate, center frequency) for offline analysis or ML |
 | **MJPEG Server** | Output/Streaming | Streams video as MJPEG over HTTP. Connect a browser to `http://localhost:<port>/stream`. Supports multiple simultaneous clients |
-| **H.264 RTSP Server** | Output/Streaming | RTSP server streaming H.264 video. Connect with VLC or ffplay at `rtsp://localhost:<port>/stream`. With **Encoder** on Auto it encodes with NVENC, which needs an NVIDIA GPU |
+| **H.264 RTSP Server** | Output/Streaming | RTSP server streaming H.264 video. Connect with VLC or ffplay at `rtsp://localhost:<port>/stream`. With **Encoder** on Auto it takes the first encoder the machine has: NVENC with an NVIDIA GPU, else Media Foundation on Windows, or Rockchip MPP, VAAPI or V4L2 on Linux |
 
 These are terminal side-effect sinks — they're skipped during reinjection replay, so replaying an incident never re-records or re-broadcasts it. See [recording.md](recording.md).
 
@@ -314,7 +314,7 @@ Motorised mount and PTZ control, plus the cued-tracking chain that drives them. 
 
 | Plugin | Category | What it does |
 |--------|----------|--------------|
-| **Python Script** | Scripting | Executes a Python script for arbitrary data processing. Ships a self-contained CPython + NumPy runtime next to the plugin, so scripts see the stdlib + NumPy out of the box. To use additional installed libraries, create a venv against a matching Python version and set *Python User Prefix*. The script defines `process(inputs, outputs)` receiving dicts with frame (NumPy), table, scalar, and record data |
+| **Python Script** | Scripting | Executes a Python script for arbitrary data processing. Ships a self-contained CPython + NumPy runtime next to the plugin, so scripts see the stdlib + NumPy out of the box. To use additional installed libraries, create a venv against a matching Python version and set *Python User Prefix*. The script defines `process(inputs, outputs)`: `inputs` holds the frame (NumPy), table, scalar and record data, and the script puts its results in `outputs` in the same forms |
 
 Nearly all of this bundle is the embedded CPython and NumPy runtime, about 65 MB unpacked.
 
@@ -330,7 +330,7 @@ Most are Apache-2.0. **ADS-B Display is GPL-3.0** — the only copyleft plugin S
 | **RTL-SDR** | Signal/SDR/Sources | Streams I/Q data from RTL-SDR Blog V3 (R820T2) and V4 (R828D) receivers | Apache-2.0 plugin code; loads librtlsdr (GPL-2.0+) at runtime |
 | **NooElec NESDR** | Signal/SDR/Sources | Streams I/Q data from NooElec NESDR receivers (Mini, Nano, SMArt, SMArTee and XTR), enabling only the controls the selected model's board has. Not yet tried with real hardware; RTL-SDR drives these receivers too | Apache-2.0 plugin code; loads librtlsdr (GPL-2.0+) at runtime |
 | **ViBe BGS** | Analysis/Motion | ViBe background subtraction (CPU + Vulkan GPU) — outputs foreground mask | Apache-2.0; LITIV-derived; **ViBe is patent-encumbered** in some jurisdictions |
-| **SuBSENSE BGS** | Analysis/Motion | SuBSENSE background subtraction (CPU + Vulkan GPU) — high-quality color+texture BGS; its per-pixel sensitivity adapts on the CPU and is fixed on the GPU (quality mode, not real-time at full resolution) | Apache-2.0; LITIV-derived |
+| **SuBSENSE BGS** | Analysis/Motion | SuBSENSE background subtraction (CPU + Vulkan GPU) — high-quality color+texture BGS whose per-pixel sensitivity adapts to the scene (quality mode, not real-time at full resolution). On the GPU a 4K colour stream takes about 4 GB of its memory | Apache-2.0; LITIV-derived |
 
 **KrakenSDR** is also open source (developed in the same repo) but ships in the [`passive-radar`](#passive-radar) bundle, alongside the correlator it feeds.
 

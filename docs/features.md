@@ -4,7 +4,7 @@ UI reference for `speculor_app`. For first-pipeline orientation, see [getting-st
 
 ## Three views
 
-The main window has three top-level views, switched via the toolbar, the Windows menu or `Ctrl+1` / `Ctrl+2` / `Ctrl+3` (in 0.33.0 and earlier, the three shortcuts do nothing):
+The main window has three top-level views, switched via the toolbar, the Windows menu or `Ctrl+1` / `Ctrl+2` / `Ctrl+3`:
 
 - **Pipeline Configuration** — node-graph editor (built on QtNodes). Drag plugins from the Modules dock onto the canvas, connect ports, edit parameters in Node Properties.
 - **Visualization** — gadget canvas (free-form layout of video, plot, indicator, control, and utility widgets). Multiple named layouts per project; presentation mode (F11) hides handles.
@@ -28,7 +28,7 @@ A floating **Mask Editor** and **Camera Azimuth Finder** are launched from the T
 
 | Shortcut | Action | Notes |
 |----------|--------|-------|
-| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo | Per-view undo stack. In the Pipeline view it covers structural edits plus a node's name, colours, enabled state, gear overlay and DDS exposure. Parameter changes are not undoable. |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo | Per-view undo stack. In the Pipeline view it covers structural edits plus a node's name, colours, enabled state, gear overlay, DDS exposure and parameter presets; in the Visualization view the layout's gadgets and their properties. Parameter changes are not undoable. |
 | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | Cut / Copy / Paste | Pipeline view: nodes. Visualization view: gadgets (MIME `application/speculor-gadget`). |
 | `Ctrl+D` | Duplicate selection | |
 | `Del` | Delete selection | |
@@ -61,7 +61,7 @@ Reusable, pre-wired node-group templates stored as JSON in `templates/recipes/`.
 - **Properties panel** — auto-generated settings UI from each gadget's declared properties.
 - **Multiple layouts per project** — create, rename, delete, switch, set a default, or **clone** an existing layout as the starting point for a variant; persisted alongside the graph.
 - **Canvas features** — background images, resolution presets, snap-to-grid, zoom controls (Ctrl+wheel zooms to the cursor; the wheel alone or a middle-mouse drag pans). Changing the canvas resolution offers to **scale every gadget proportionally**, so a dashboard built at 1080p can be retargeted to 4K without re-laying it out by hand.
-- **Playback controls** — **Pause/Resume** freezes the canvas display while the pipeline keeps running underneath (mirrors the Preview pane's Live/Freeze); **Screenshot** captures the dashboard at full resolution, copies it to the clipboard, and offers to save it to a PNG/JPEG file.
+- **Playback controls** — **Pause/Resume** freezes the canvas display, its controls included, while the pipeline keeps running underneath (mirrors the Preview pane's Live/Freeze); **Screenshot** captures the dashboard at full resolution, copies it to the clipboard, and offers to save it to a PNG/JPEG file.
 - **Fullscreen presentation** (`F11`) — reparents the canvas into a top-level window, hides handles, keeps gadgets interactive, auto-hiding overlay with close + layout-switcher.
 - **MJPEG streaming** — each layout has its own port / quality / FPS / resolution + an `enabled` flag, persisted inside the `.speculor` project file. Multiple layouts can stream simultaneously; toggling on a layout pops up an HTTP MJPEG server while the pipeline is running. Same broadcaster works headlessly under `speculor_cli` (no window needed). Render uses libjpeg-turbo; clean-canvas frames are reused via `QImage::cacheKey()` so idle dashboards don't re-encode.
 
@@ -84,7 +84,7 @@ The side docks — **Modules** (left), **Node Properties** (right) and, while a 
 ## Tools
 
 - **Mask Editor** — modeless dialog for drawing polygon, rectangle, and ellipse masks on captured frames. Loads SVG; saves SVG with a PNG beside it, or a PNG alone.
-- **Zone Editor** — modeless dialog for drawing the polygon zones of a Detection Zone node over a captured frame.
+- **Zone Editor** — modeless dialog for drawing the polygon zones of a Detection Zone node, of up to six corners each, over a captured frame. **Export** writes them into the project.
 - **Camera Azimuth Finder** — modeless side-by-side dialog (camera frame preview + OpenStreetMap pane) for discovering a camera's real GPS / azimuth / elevation / horizontal & vertical FOV by pointing it at a known landmark. Uses Open-Meteo DEM (Copernicus ~90 m) for true-elevation alignment and horizon-dip correction. Writes the discovered values back onto the selected camera node via a parameter-alias map.
 
   It also solves from the **sky**. With the ephemeris overlay on, the Sun, Moon, naked-eye planets and bright stars are drawn at their computed positions for your time and location; click each one where it actually appears in the image and the **celestial solver** recovers the camera's full pose *and* its lens — azimuth, elevation, roll, focal length and distortion — by staged Levenberg-Marquardt fit. This is the accurate route for a camera with no usable landmarks: a night sky is a calibration target with known geometry. Markers can be toggled off once the fit is made.
@@ -123,7 +123,7 @@ All three surfaces (Node Properties, Plugin Config Panel, Plugin Config Gadget) 
 - **Log panel** — severity-filtered, fed by engine + plugin output.
 - **Node graph stats overlay** — per-node FPS / latency rendered directly on the graph.
 - **Plugin health watchdog** — automatic detection of hung or crashed plugins, automatic restart up to N retries, cascade-disable of downstream nodes on persistent failure. Tunable in Preferences → Reliability — see [preferences.md](preferences.md#reliability--node-watchdog).
-- **`crash_guard`** — wraps each plugin's `process()` in an SEH (Windows) / signal-handler (POSIX) trap, captures up to 32 stack frames on crash, symbolicates via DbgHelp (Windows) / `backtrace()` (Linux). See [troubleshooting.md → crash_guard](troubleshooting.md#crash_guard-stack-traces-show-raw-addresses).
+- **`crash_guard`** — wraps each plugin's `process()` in an SEH (Windows) / signal-handler (POSIX) trap, captures up to 32 stack frames on crash, symbolicates via DbgHelp (Windows) / `backtrace()` (Linux). See [troubleshooting.md → crash_guard](troubleshooting.md#crash_guard-stack-traces-show-no-function-names).
 
 ## GPU compute
 
@@ -132,7 +132,7 @@ All three surfaces (Node Properties, Plugin Config Panel, Plugin Config Gadget) 
 - **Zero-cost CPU readback** — when an output has a CPU consumer, GPU work copies to a persistently-mapped staging buffer in the same command buffer; CPU consumers get data via `memcpy`, no extra GPU submission. Outputs with only GPU consumers stay resident-only (no staging copy recorded).
 - **Automatic CPU↔GPU transfers** — the engine auto-uploads CPU frames to GPU for GPU consumers and auto-downloads for CPU consumers. Plugins don't manage transfers.
 - **GPU pipeline depth** — a coalesced GPU subgraph can run several frames in flight. Tunable in Preferences → Performance (default `2`, range `1`–`3`) — see [preferences.md](preferences.md#performance).
-- **Mid-run `DEVICE_LOST` recovery** — the engine rebuilds a profile's Vulkan device and restarts the affected nodes when a plugin reports a lost device during execution.
+- **Mid-run `DEVICE_LOST` recovery** — the engine rebuilds a profile's Vulkan device and restarts the affected nodes when a plugin reports a lost device during execution, when a plugin crashes in its GPU work, and when a GPU submit crashes or never returns.
 - **Preview GPU/CPU indicator** — the **Frame** row of the Preview's stats column shows which side the displayed frame originated on.
 
 ## Help dialogs

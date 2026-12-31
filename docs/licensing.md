@@ -113,9 +113,9 @@ The file is an armored Ed25519-signed blob. The app verifies the signature on ev
    # optional: --license-file=/srv/speculor/license.lic
    ```
 
-   Prints an address and a short code. Open the address in a browser on any device, sign in and enter the code; the CLI then activates this machine with the account's licence, writes the signed file, and exits. Only approve a code you started yourself. `speculor_cli` does not renew that file: run `--sign-in` again before it runs out (a month, plus the 14 days' grace).
+   Prints an address and a short code. Open the address in a browser on any device, sign in and enter the code; the CLI then activates this machine with the account's licence, writes the signed file, and exits. Only approve a code you started yourself. `speculor_cli` renews this file by itself where it can reach the licensing server: once a day while it runs, and at a start that the file would refuse.
 
-2. Sign in to the Speculor app on the same machine, as the same OS user. The CLI reads the file the app stored, and the app renews it each time it runs online.
+2. Sign in to the Speculor app on the same machine, as the same OS user. The CLI reads the file the app stored, and both renew it when they run online.
 
 3. Pass `--license-file=<path>` to point the gate at a licence file shipped out-of-band:
 
@@ -123,7 +123,7 @@ The file is an armored Ed25519-signed blob. The app verifies the signature on ev
    ./speculor_cli project.speculor --license-file=/srv/speculor/license.lic
    ```
 
-Per-machine binding still applies in case (3) — the fingerprint hash in the file must match the headless machine, so the file must have been issued for that exact host.
+Per-machine binding still applies in case (3) — the fingerprint hash in the file must match the headless machine, so the file must have been issued for that exact host. A file named this way is not renewed: replace it before it runs out (a month, plus the 14 days' grace).
 
 See [cli.md](cli.md) for the rest of the CLI reference.
 
@@ -148,7 +148,7 @@ See [cli.md](cli.md) for the rest of the CLI reference.
 | has signed in before              | renews the file; asks to sign in only if the account or key is refused | runs as **Community**, and says so in the status bar |
 | has never signed in               | asks to sign in                          | asks to sign in |
 
-The CLI does not fall back: a Block exits with code `2`, since the CLI needs Personal or above.
+The CLI does not fall back: once it has tried to renew the file, a Block exits with code `2`, since the CLI needs Personal or above.
 
 A file with no expiry counts only as Community, whatever tier it names: it can never be revoked, so it may carry nothing that is paid for.
 

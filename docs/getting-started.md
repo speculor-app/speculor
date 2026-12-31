@@ -68,8 +68,8 @@ Both views share a view-aware Edit menu — undo / redo / cut / copy / paste / d
 | `Ctrl+D` | Duplicate selection |
 | `Del` | Delete selection |
 | `Ctrl+G` | Group selected nodes (Pipeline view) |
-| `F5` | Toggle pipeline play / stop |
-| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Switch between Pipeline, Visualization, and Recordings views. In 0.33.0 and earlier these do nothing: use the toolbar or the Windows menu |
+| `F5` | Toggle pipeline play / stop; play / pause while a recording is replayed |
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Switch between Pipeline, Visualization, and Recordings views |
 | `F11` | Fullscreen Visualization view |
 | `Ctrl+,` | Open Preferences |
 

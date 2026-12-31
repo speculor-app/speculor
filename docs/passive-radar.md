@@ -118,7 +118,7 @@ It toggles the array's onboard **noise source** — a common tone into all chann
 - **`control_out` must be wired to the source as an `is_control` edge**, or calibration can never start (the plugin says so). This is how it drives `noise_source`.
 - **Bind a Data gadget to `cal_status`** — one row per channel with `delay_samples`, `gain_db`, `phase_deg`, `quality`, `locked`. This is how you see whether calibration actually locked; it's the first thing to check if bearing misbehaves.
 
-The default `max_delay` (65536) already exceeds a KrakenSDR's ~31 000‑sample startup skew — don't trim it below the skew or the delay is never found. A retune forces a recalibration automatically; after a ring overflow the channels are lined up again from the drop counts, normally without a new burst.
+The default `max_delay` (65536) already exceeds a KrakenSDR's ~31 000‑sample startup skew — don't trim it below the skew or the delay is never found. A calibration that fails is tried again every 30 s, or every `recal_interval_s` when that is set. A retune forces a recalibration automatically; after a ring overflow the channels are lined up again from the drop counts, normally without a new burst.
 
 ## The map
 

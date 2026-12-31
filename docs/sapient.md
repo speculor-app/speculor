@@ -47,7 +47,7 @@ SAPIENT config is **machine-level** — a property of this deployed box (role, e
         "role": "asm",                // "asm" (default) | "hldmm" | "fusion"
         "enabled": true,
         "node_id": "",                // this node's SAPIENT identity, a UUID (both
-                                      //   roles); empty -> a new one at every start
+                                      //   roles); empty -> one is made and kept
 
         // --- ASM role ---
         "host": "10.0.0.5",           // fusion-node host to connect to
@@ -80,7 +80,7 @@ SAPIENT config is **machine-level** — a property of this deployed box (role, e
 }
 ```
 
-**Node identity.** `node_id` is the node's SAPIENT identity in both roles: a sensor's reports and a fusion node's acknowledgements and uplink all carry it. Set it (Preferences → Extensions → SAPIENT → **Node ID**) to keep one identity across restarts. Left empty, the node takes a new UUID at every start, so the fusion node or C2 it reports to sees a new node after each restart. A value that is not a UUID is logged and replaced the same way.
+**Node identity.** `node_id` is the node's SAPIENT identity in both roles: a sensor's reports and a fusion node's acknowledgements and uplink all carry it. Left empty (Preferences → Extensions → SAPIENT → **Node ID**), the next start makes a UUID and writes it into the setting, or into the ini named with `--sapient-config`, so that the fusion node or C2 this node reports to knows it again after a restart. A value that is not a UUID is logged and left alone, and each run then takes a new UUID.
 
 The `SPC_SAPIENT_*` environment variables that once configured headless runs were removed in 0.23.0; use `--sapient-config=<ini>`. See [cli.md](cli.md#interoperability).
 
@@ -92,7 +92,10 @@ The HLDMM fuses detections from multiple ASMs:
 - **Estimation** —
   - ≥2 **bearing** rays from different sensors → **triangulation** (least-squares closest point of the rays → a full 3D fix with no single-sensor altitude assumption; covariance from the normal-equations inverse). Each ASM's origin comes from its StatusReport `node_location` (configure `lat`/`lon`/`alt`); the bearings of an ASM that reports none are dropped.
   - **geodetic** fixes → confidence-weighted mean.
+  - a bearing with a range → placed from the position its sensor reports.
   - a lone bearing → spherical passthrough until a second ray arrives.
+
+Bearings are read in the units the standard names, and from true north only: one from magnetic or grid north is dropped, since this node knows neither the declination nor the platform's heading.
 
 **Registration.** The HLDMM accepts every Registration and answers it with a RegistrationACK from its own node id. Detections are never held back waiting for one. A fusion node with a parent registers upstream under that same id.
 
@@ -112,15 +115,15 @@ No bespoke protocol — every hop is SAPIENT. The uplink reuses the node's ident
 
 ## Inbound tasking
 
-A C2 (or parent HLDMM) can re-task a Speculor over SAPIENT. The extension decodes the `Task` `Command`, maps it to a neutral task, and routes it onto live engine parameters via the canonical alias convention, replying with a `TaskACK`:
+A C2 (or parent HLDMM) can re-task a Speculor over SAPIENT. The extension decodes the `Task` `Command`, maps it to a neutral task, and sets the parameters of the running nodes it names, replying with a `TaskACK`:
 
 | SAPIENT command | Effect |
 |---|---|
-| `look_at` (range-bearing, or one location when this ASM's position is set) | sets `cam_azimuth` / `cam_elevation` (or the `heading`/`pitch`/… aliases) on every node that has them: the direction the nodes take the camera to point in, or a Fisheye Dewarper's view. It moves no mount |
-| `detection_threshold` / `detection_report_rate` | sets `confidence_threshold`, `threshold`, `score_threshold` or `sensitivity`, the first one a node has, on every node; LOW/MEDIUM/HIGH → 0.7 / 0.5 / 0.3. The neural detectors call theirs `confidence`, so it does not change them |
-| `classification_threshold` | sets `classification_threshold` or `class_threshold`; no shipped plugin has either, so it is rejected |
+| `look_at` (range-bearing, or one location when this ASM's position is set) | aims every Mount Director that is not Off, which goes to its **Manual Az/El** mode, and turns the view of every Fisheye Dewarper. Where a fixed camera points is left alone |
+| `detection_threshold` | sets `confidence`, `confidence_threshold` or `score_threshold`, the first one a node has that is a score between 0 and 1, on every node; LOW/MEDIUM/HIGH → 0.7 / 0.5 / 0.3 |
+| `classification_threshold` | the same with `classification_threshold`, `class_threshold` or `threshold` |
 
-Unmapped commands (e.g. free-form `mode_change`) get a well-formed `TaskACK(rejected)` so conformance stays green, and so do STOP and PAUSE, since a task is applied at once and not kept. A task is accepted if at least one node exposed the targeted parameter.
+Everything else gets a well-formed `TaskACK(rejected)` that gives the reason: a command no node can carry out (e.g. a free-form `mode_change`), a `detection_report_rate`, since no parameter sets how often a node reports, and STOP and PAUSE, since a task is applied at once and not kept. A task is accepted if at least one node carried it out.
 
 ## Mutual-TLS
 
@@ -151,11 +154,11 @@ The official **`dstl/BSI-Flex-335-v2-Test-Harness`** (Apache-2.0) is the counter
 
 1. **ASM:** run the harness as an HLDMM; point a Speculor in the `asm` role at it (`host`/`port`). The harness validates Registration → Status cadence → DetectionReport, plaintext first, then under mutual-TLS. Speculor sends no Alerts.
 2. **HLDMM:** run a Speculor in the `hldmm` role; point the harness's ASM simulator at its `listen_port` and confirm ingest + fused output.
-3. **Tasking:** issue `Task`s from the harness and confirm `TaskACK`s (accepted for `look_at` and the detection threshold when a node has the parameter, well-formed rejected for unsupported commands).
+3. **Tasking:** issue `Task`s from the harness and confirm `TaskACK`s (accepted for `look_at` when there is a Mount Director that is not Off or a Fisheye Dewarper, and for a threshold when a node has one; well-formed rejected for unsupported commands).
 
 ## Resilience notes
 
-- ASM reconnects with exponential backoff (1 s, doubling to 30 s); detections queue (up to 1000, oldest-dropped) while disconnected.
+- ASM notices a closed link at once and reconnects with exponential backoff (1 s, doubling to 30 s); detections queue (up to 1000, oldest-dropped) while disconnected.
 - HLDMM accepts per-client threads with a two-phase stop (shutdown-to-unblock, then join); the TLS handshake runs per client, bounded at 15 s, so a slow client can't stall `accept`.
 - HLDMM serves at most 128 clients at once; it closes further connections on arrival and counts them as `clients_refused` in the SAPIENT Console's status. On Windows its port is bound for exclusive use, so another process can't bind it too and take its connections.
 - Bus delivery is decoupled from the engine hot path (bounded ring + delivery thread), so a slow/blocked network peer never stalls processing.
@@ -167,7 +170,7 @@ The official **`dstl/BSI-Flex-335-v2-Test-Harness`** (Apache-2.0) is the counter
 If a SAPIENT link won't establish or drops repeatedly, open the **SAPIENT Console** (Tools → Extensions) for the connection state, then check:
 
 - **Reachability** — the fusion-node host/port (ASM) or `listen_address:listen_port` (HLDMM) is open through any firewall; the console has a built-in probe. An HLDMM with `listen_address: "127.0.0.1"` takes connections from its own machine only.
-- **TLS** — if mutual-TLS is enabled, every node must trust the same CA and present its own cert/key; a CA or path mismatch leaves an ASM *not connected* in the console, with nothing in the log. An HLDMM whose own CA, certificate or key does not load says so in the log and does not listen.
+- **TLS** — if mutual-TLS is enabled, every node must trust the same CA and present its own cert/key; a CA or path mismatch leaves an ASM *not connected* in the console, and the log of either end says which file could not be used or what was wrong with the other's certificate. An HLDMM whose own CA, certificate or key does not load does not listen.
 - **No detections leaving** — the pipeline only transmits world tracks, so it needs a `geolocation` stage after the tracker (a bare tracker has no geographic fix to send).
 - **Tier** — the extension is Pro-gated; on a lower tier it stays idle even when configured.
 
